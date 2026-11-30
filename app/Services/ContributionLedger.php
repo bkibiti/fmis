@@ -9,6 +9,7 @@ use App\Models\MemberFine;
 use App\Models\MemberPenalty;
 use App\Models\Payment;
 use App\Models\PaymentAllocation;
+use App\Models\PaymentType;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -306,15 +307,11 @@ class ContributionLedger
         // Eloquent Collection::merge() expects Model items (it keys by getKey()), so the two
         // lists of plain stdClass records are combined as arrays instead.
         $automatic = $penalties->map(function (MemberPenalty $p) {
-            $rate = (float) ($p->due?->setting?->penalty_percent ?? 0);
-
             return (object) [
                 'kind' => 'automatic',
                 'date' => $p->charged_on,
-                'type_label' => 'Automatic 5%',
+                'type_label' => 'Automatic penalty',
                 'for_month' => $p->due?->period,
-                'base' => $rate > 0 ? (float) $p->amount * 100 / $rate : null,
-                'rate' => $rate,
                 'amount' => (float) $p->amount,
                 'amount_paid' => (float) $p->amount_paid,
                 'balance' => $p->balance(),
@@ -330,8 +327,6 @@ class ContributionLedger
                 'date' => $f->fined_on,
                 'type_label' => $f->fineType->name,
                 'for_month' => null,
-                'base' => null,
-                'rate' => null,
                 'amount' => (float) $f->amount,
                 'amount_paid' => (float) $f->amount_paid,
                 'balance' => $f->balance(),
@@ -377,8 +372,9 @@ class ContributionLedger
             $startMonth = CarbonImmutable::instance($member->created_at)->setTimezone(self::TIMEZONE)->startOfMonth();
 
             // 1. Create a due for every month from the member's start month through the
-            // current month that falls inside a setting's period. Manual fines don't depend on
-            // any of this - they exist independently of contribution settings and dues.
+            // current month that falls inside a setting's period, then for any later months
+            // already paid in advance. Manual fines don't depend on any of this - they exist
+            // independently of contribution settings and dues.
             $duesState = [];
             if ($settings->isNotEmpty() && ! $startMonth->gt($currentMonth)) {
                 for ($month = $startMonth; $month->lte($currentMonth); $month = $month->addMonth()) {
@@ -387,28 +383,10 @@ class ContributionLedger
                         continue;
                     }
 
-                    $monthEnd = $month->endOfMonth()->startOfDay();
-
-                    $due = MemberDue::create([
-                        'member_id' => $member->id,
-                        'contribution_setting_id' => $setting->id,
-                        'period' => $month->toDateString(),
-                        'due_date' => $monthEnd->toDateString(),
-                        'amount' => $setting->monthly_amount,
-                        'amount_paid' => 0,
-                    ]);
-
-                    $duesState[] = [
-                        'due' => $due,
-                        'amount' => (float) $setting->monthly_amount,
-                        'amount_paid' => 0.0,
-                        'penalty_percent' => (float) $setting->penalty_percent,
-                        // No penalty is charged before this date (null = penalties apply from the start).
-                        'penalties_start_on' => $setting->penalties_start_on?->toDateString(),
-                        'due_date' => $monthEnd,
-                        'penalties' => [], // each: ['model' => MemberPenalty, 'amount' => float, 'amount_paid' => float]
-                    ];
+                    $duesState[] = $this->createDue($member, $setting, $month);
                 }
+
+                array_push($duesState, ...$this->createAdvanceDues($member, $settings, $currentMonth->addMonth(), $duesState));
             }
 
             // 2. Build the chronological event timeline: one "checkpoint" per due per
@@ -490,6 +468,67 @@ class ContributionLedger
 
             $this->persistFines($finesState);
         });
+    }
+
+    /**
+     * @return array<string, mixed> the due's in-memory state the replay allocates against
+     */
+    private function createDue(Member $member, ContributionSetting $setting, CarbonImmutable $month): array
+    {
+        $monthEnd = $month->endOfMonth()->startOfDay();
+
+        $due = MemberDue::create([
+            'member_id' => $member->id,
+            'contribution_setting_id' => $setting->id,
+            'period' => $month->toDateString(),
+            'due_date' => $monthEnd->toDateString(),
+            'amount' => $setting->monthly_amount,
+            'amount_paid' => 0,
+        ]);
+
+        return [
+            'due' => $due,
+            'amount' => (float) $setting->monthly_amount,
+            'amount_paid' => 0.0,
+            'penalty_amount' => (float) $setting->penalty_amount,
+            // No penalty is charged before this date (null = penalties apply from the start).
+            'penalties_start_on' => $setting->penalties_start_on?->toDateString(),
+            'due_date' => $monthEnd,
+            'penalties' => [], // each: ['model' => MemberPenalty, 'amount' => float, 'amount_paid' => float]
+        ];
+    }
+
+    /**
+     * Dues for future months that monthly-fee payments already cover in full, so a member who
+     * paid ahead sees those months as paid. Money short of a whole month stays as credit.
+     *
+     * @param  array<int, array<string, mixed>>  $duesState  dues through the current month
+     * @return array<int, array<string, mixed>>
+     */
+    private function createAdvanceDues(Member $member, Collection $settings, CarbonImmutable $month, array $duesState): array
+    {
+        $surplus = (float) Payment::where('member_id', $member->id)
+            ->whereHas('paymentType', fn ($q) => $q->where('ledger_role', PaymentType::ROLE_MONTHLY_FEE))
+            ->sum('amount') - array_sum(array_column($duesState, 'amount'));
+
+        $lastEnd = $settings->max(fn (ContributionSetting $setting) => $setting->end_date->toDateString());
+        $advance = [];
+
+        for (; $month->toDateString() <= $lastEnd; $month = $month->addMonth()) {
+            $setting = $this->settingCovering($settings, $month);
+            if (! $setting) {
+                continue;
+            }
+
+            if ($surplus < (float) $setting->monthly_amount) {
+                break;
+            }
+
+            $advance[] = $this->createDue($member, $setting, $month);
+            $surplus -= (float) $setting->monthly_amount;
+        }
+
+        return $advance;
     }
 
     private function wipe(Member $member): void
@@ -685,9 +724,8 @@ class ContributionLedger
             return;
         }
 
-        $outstanding = $state['amount'] - $state['amount_paid'];
-        // Rounded to the nearest 100 TZS, like Excel's ROUND(x, -2), so fines are easy to pay.
-        $penaltyAmount = (float) round($outstanding * $state['penalty_percent'] / 100, -2);
+        // A fixed fee per unpaid month, not a percentage of what's still outstanding.
+        $penaltyAmount = $state['penalty_amount'];
         $chargedOn = $evaluationDate->addDay();
 
         // Penalties only began on the setting's "penalties start on" date: month-ends before it

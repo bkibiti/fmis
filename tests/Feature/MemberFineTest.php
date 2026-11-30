@@ -39,14 +39,14 @@ class MemberFineTest extends TestCase
         parent::tearDown();
     }
 
-    private function setting(string $start = '2025-01-01', string $end = '2025-12-31', float $amount = 40000, float $penaltyPercent = 10): ContributionSetting
+    private function setting(string $start = '2025-01-01', string $end = '2025-12-31', float $amount = 40000, float $penaltyAmount = 4000): ContributionSetting
     {
         return ContributionSetting::create([
             'name' => $start.' - '.$end,
             'start_date' => $start,
             'end_date' => $end,
             'monthly_amount' => $amount,
-            'penalty_percent' => $penaltyPercent,
+            'penalty_amount' => $penaltyAmount,
         ]);
     }
 
@@ -136,8 +136,8 @@ class MemberFineTest extends TestCase
 
     public function test_c_a_monthly_payment_made_while_a_manual_fine_is_unpaid_is_split(): void
     {
-        // No automatic penalty here (penalty_percent 0): isolates the manual fine's effect.
-        $this->setting(penaltyPercent: 0);
+        // No automatic penalty here (penalty_amount 0): isolates the manual fine's effect.
+        $this->setting(penaltyAmount: 0);
         $member = $this->memberSince('2025-01-10');
         $fine = $this->fine($member, '2025-01-15', 5000);
 

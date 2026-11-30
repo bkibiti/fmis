@@ -152,7 +152,7 @@
             <div class="sidebar-brand">
                 <a href="{{ route('home') }}" class="brand-link masi-brand" title="{{ $businessName }}">
                     {{-- Mark shows when the sidebar is collapsed; full logo when expanded --}}
-                    <img src="{{ asset('images/masi-mark-white.png') }}" alt="" class="brand-image masi-brand__mark">
+                    <img src="{{ asset('images/ff-mark-white.png') }}" alt="" class="brand-image masi-brand__mark">
                     <span class="brand-text">
                         <img src="{{ groupLogoWhiteUrl() }}" alt="{{ $businessName }}" class="masi-brand__logo">
                     </span>

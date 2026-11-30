@@ -9,25 +9,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Loan extends Model
 {
-    public const STATUS_PENDING_GUARANTORS = 'pending_guarantors';
-
-    public const STATUS_PENDING_APPROVAL = 'pending_approval';
-
-    public const STATUS_APPROVED = 'approved';
-
-    public const STATUS_REJECTED = 'rejected';
-
     public const STATUS_DISBURSED = 'disbursed';
 
     public const STATUS_COMPLETED = 'completed';
 
-    public const STATUS_CANCELLED = 'cancelled';
-
     /** @var array<int, string> A member can have only one loan in these statuses at a time. */
     public const ACTIVE_STATUSES = [
-        self::STATUS_PENDING_GUARANTORS,
-        self::STATUS_PENDING_APPROVAL,
-        self::STATUS_APPROVED,
         self::STATUS_DISBURSED,
     ];
 
@@ -37,11 +24,7 @@ class Loan extends Model
         'member_id', 'loan_type_id', 'requested_amount', 'requested_duration_months', 'purpose',
         'approved_amount', 'approved_duration_months',
         'interest_method', 'interest_rate', 'penalty_percent', 'installment_rounding', 'interest_rounding',
-        'status', 'applicant_contributions_total', 'required_guarantee_amount',
-        'applied_by', 'applied_at',
-        'approved_by', 'approved_at',
-        'rejected_by', 'rejected_at', 'rejection_reason',
-        'cancelled_by', 'cancelled_at',
+        'status',
         'disbursed_by', 'disbursed_at', 'disbursed_on',
         'disbursement_payment_method_id', 'disbursement_reference', 'disbursement_notes',
         'completed_at',
@@ -58,12 +41,6 @@ class Loan extends Model
             'penalty_percent' => 'decimal:2',
             'installment_rounding' => 'integer',
             'interest_rounding' => 'integer',
-            'applicant_contributions_total' => 'decimal:2',
-            'required_guarantee_amount' => 'decimal:2',
-            'applied_at' => 'datetime',
-            'approved_at' => 'datetime',
-            'rejected_at' => 'datetime',
-            'cancelled_at' => 'datetime',
             'disbursed_at' => 'datetime',
             'disbursed_on' => 'date',
             'completed_at' => 'datetime',
@@ -78,11 +55,6 @@ class Loan extends Model
     public function loanType(): BelongsTo
     {
         return $this->belongsTo(LoanType::class);
-    }
-
-    public function guarantors(): HasMany
-    {
-        return $this->hasMany(LoanGuarantor::class);
     }
 
     public function installments(): HasMany
@@ -105,26 +77,6 @@ class Loan extends Model
         return $this->hasMany(Payment::class)->orderBy('paid_on')->orderBy('id');
     }
 
-    public function appliedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'applied_by');
-    }
-
-    public function approvedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'approved_by');
-    }
-
-    public function rejectedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'rejected_by');
-    }
-
-    public function cancelledBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'cancelled_by');
-    }
-
     public function disbursedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'disbursed_by');
@@ -140,21 +92,6 @@ class Loan extends Model
         return in_array($this->status, self::ACTIVE_STATUSES, true);
     }
 
-    public function requiresGuarantors(): bool
-    {
-        return (float) $this->required_guarantee_amount > 0;
-    }
-
-    public function acceptedGuaranteeAmount(): float
-    {
-        return (float) $this->guarantors()->where('status', LoanGuarantor::STATUS_ACCEPTED)->sum('guaranteed_amount');
-    }
-
-    public function guaranteesCoverRequirement(): bool
-    {
-        return $this->acceptedGuaranteeAmount() >= (float) $this->required_guarantee_amount;
-    }
-
     public function effectiveAmount(): float
     {
         return (float) ($this->approved_amount ?? $this->requested_amount);
@@ -166,7 +103,7 @@ class Loan extends Model
     }
 
     /**
-     * The loan period ends on the due date of the last installment. Null until disbursed.
+     * The loan period ends on the due date of the last installment. Null if there is no schedule.
      */
     public function periodEndDate(): ?CarbonImmutable
     {

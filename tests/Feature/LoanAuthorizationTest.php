@@ -28,7 +28,7 @@ class LoanAuthorizationTest extends TestCase
         $response->assertForbidden();
     }
 
-    public function test_l_a_user_without_permission_cannot_apply_for_a_loan(): void
+    public function test_l_a_user_without_permission_cannot_open_the_loan_entry_form(): void
     {
         $user = User::factory()->create();
 

@@ -54,7 +54,7 @@
     $l = $status['loans'];
     $f = $status['fines'];
     $e = $status['expenses'];
-    $countColors = ['Pending' => '#E08A00', 'Approved' => '#0B7BC1', 'Active' => '#1F3A68', 'Overdue' => '#D32F2F', 'Completed' => '#2E7D32'];
+    $countColors = ['Active' => '#1F3A68', 'Overdue' => '#D32F2F', 'Completed' => '#2E7D32'];
 @endphp
 
 {{-- Headline figures (as at today) --}}
@@ -98,6 +98,9 @@
         <div class="row g-2 small border-top pt-2">
             <div class="col-6 col-md"><div class="text-body-secondary">Monthly fees</div><b>+ {{ formatAmount($m['fees']) }}</b></div>
             <div class="col-6 col-md"><div class="text-body-secondary">Fines collected</div><b>+ {{ formatAmount($m['fines']) }}</b></div>
+            @foreach ($m['other_payments'] as $payment)
+                <div class="col-6 col-md"><div class="text-body-secondary">{{ $payment['name'] }}</div><b>+ {{ formatAmount($payment['total']) }}</b></div>
+            @endforeach
             <div class="col-6 col-md"><div class="text-body-secondary">Loan interest</div><b>+ {{ formatAmount($m['interest']) }}</b></div>
             <div class="col-6 col-md"><div class="text-body-secondary">Loan penalties</div><b>+ {{ formatAmount($m['loan_penalties']) }}</b></div>
             @if ($m['other_income'] > 0)

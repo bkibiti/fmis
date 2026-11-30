@@ -48,7 +48,7 @@
         </select>
     </form>
     @can('Manage Loans')
-        <a href="{{ route('loans.create') }}" class="btn btn-success btn-sm"><i class="bi bi-plus-lg"></i> New loan application</a>
+        <a href="{{ route('loans.create') }}" class="btn btn-success btn-sm"><i class="bi bi-plus-lg"></i> Record loan</a>
     @endcan
 </div>
 
@@ -134,10 +134,9 @@
     <div class="lo-card d-flex flex-column gap-3">
         <h6 class="fw-bold mb-0">Loan status</h6>
         <div class="row g-2">
-            <div class="col-3"><div class="lo-stat" style="background:#F4F5F8"><div class="fs-4 fw-bold" style="color:#E08A00">{{ $counts['pending_guarantors'] + $counts['pending_approval'] + $counts['approved'] }}</div><div class="small text-body-secondary">Pending</div></div></div>
-            <div class="col-3"><div class="lo-stat" style="background:#EEF1FA"><div class="fs-4 fw-bold" style="color:#1F3A68">{{ $counts['active'] }}</div><div class="small text-body-secondary">Active</div></div></div>
-            <div class="col-3"><div class="lo-stat" style="background:#FBEDEA"><div class="fs-4 fw-bold" style="color:#D32F2F">{{ $counts['overdue'] }}</div><div class="small text-body-secondary">Overdue</div></div></div>
-            <div class="col-3"><div class="lo-stat" style="background:#EEF6F0"><div class="fs-4 fw-bold" style="color:#2E7D32">{{ $counts['completed'] }}</div><div class="small text-body-secondary">Completed</div></div></div>
+            <div class="col-4"><div class="lo-stat" style="background:#EEF1FA"><div class="fs-4 fw-bold" style="color:#1F3A68">{{ $counts['active'] }}</div><div class="small text-body-secondary">Active</div></div></div>
+            <div class="col-4"><div class="lo-stat" style="background:#FBEDEA"><div class="fs-4 fw-bold" style="color:#D32F2F">{{ $counts['overdue'] }}</div><div class="small text-body-secondary">Overdue</div></div></div>
+            <div class="col-4"><div class="lo-stat" style="background:#EEF6F0"><div class="fs-4 fw-bold" style="color:#2E7D32">{{ $counts['completed'] }}</div><div class="small text-body-secondary">Completed</div></div></div>
         </div>
         <div>
             <div class="d-flex justify-content-between align-items-baseline border-top pt-2 mb-1">
@@ -195,13 +194,9 @@
             <ul class="nav nav-tabs card-header-tabs" role="tablist">
                 @php
                     $tabColors = [
-                        'pending_guarantors' => 'warning',
-                        'pending_approval' => 'warning',
-                        'approved' => 'info',
                         'active' => 'primary',
                         'overdue' => 'danger',
                         'completed' => 'success',
-                        'rejected_cancelled' => 'secondary',
                     ];
                 @endphp
                 @foreach ($tabs as $key => $label)
@@ -248,7 +243,7 @@
                             <th style="min-width: 150px">Repaid</th>
                             <th class="text-end">Outstanding</th>
                             <th>Next due</th>
-                            <th>Applied</th>
+                            <th>Released</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -274,7 +269,7 @@
                                 <td class="text-end">{{ formatAmount($loan->outstandingBalance()) }}</td>
                                 @php $next = $overviewService->nextDue($loan); @endphp
                                 <td class="{{ $next['overdue'] ? 'text-danger fw-semibold' : '' }}" style="white-space: nowrap">{{ $next['text'] }}</td>
-                                <td>{{ $loan->applied_at?->format('j M Y') }}</td>
+                                <td style="white-space: nowrap">{{ $loan->disbursed_on?->format('j M Y') }}</td>
                                 <td class="text-end">
                                     <a href="{{ route('loans.show', $loan) }}" class="btn btn-outline-primary btn-sm">View</a>
                                 </td>

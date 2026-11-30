@@ -6,14 +6,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * One contribution period: a date range with its own monthly amount and penalty %.
- * Locked (dates/amount/penalty_percent read-only) once any due under it has a payment allocated.
+ * One contribution period: a date range with its own monthly amount and a fixed penalty amount.
+ * Locked (dates/amount/penalty_amount read-only) once any due under it has a payment allocated.
  */
 class ContributionSetting extends Model
 {
     protected $table = 'contribution_settings';
 
-    protected $fillable = ['name', 'start_date', 'end_date', 'monthly_amount', 'penalty_percent', 'penalties_start_on', 'notes'];
+    protected $fillable = ['name', 'start_date', 'end_date', 'monthly_amount', 'penalty_amount', 'penalties_start_on'];
 
     protected function casts(): array
     {
@@ -21,7 +21,7 @@ class ContributionSetting extends Model
             'start_date' => 'date',
             'end_date' => 'date',
             'monthly_amount' => 'decimal:2',
-            'penalty_percent' => 'decimal:2',
+            'penalty_amount' => 'decimal:2',
             'penalties_start_on' => 'date',
         ];
     }
@@ -69,10 +69,10 @@ class ContributionSetting extends Model
     }
 
     /**
-     * Penalty for one fully unpaid month under this setting, rounded to whole TZS.
+     * Penalty for one unpaid month under this setting: a fixed TZS amount, not a percentage.
      */
     public function penaltyForFullMonth(): int
     {
-        return (int) round((float) $this->monthly_amount * (float) $this->penalty_percent / 100, -2);
+        return (int) round((float) $this->penalty_amount);
     }
 }

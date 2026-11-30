@@ -1,7 +1,7 @@
 {
-    "name": "MASI 2002 Group",
-    "short_name": "MASI",
-    "description": "Members, contributions and payments for MASI 2002 Group",
+    "name": "Family Friends",
+    "short_name": "Family Friends",
+    "description": "Members, contributions and payments for Family Friends",
     "id": "/home",
     "start_url": "/home",
     "scope": "/",

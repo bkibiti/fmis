@@ -10,7 +10,7 @@
             </div>
             <div class="modal-body">
                 <div id="type-locked-notice" class="alert alert-secondary d-none">
-                    This loan type has been used on a loan: its interest method, rate and penalty are locked. You can still change the amount and duration limits, rounding, name and active status (these only apply to new applications).
+                    This loan type has been used on a loan: its interest method, rate and penalty are locked. You can still change the amount and duration limits, rounding, name and active status (these only apply to new loans).
                 </div>
                 <div class="row g-3">
                     <div class="col-md-8">
@@ -77,7 +77,7 @@
                     </div>
                     <div class="col-12 small text-muted">
                         All installments are equal. Because of rounding, the last one can be slightly more than what is left, so the member may repay a little extra principal (as in the group's Excel sheet).
-                        Rounding changes apply to loans applied for after you save.
+                        Rounding changes apply to loans recorded after you save.
                     </div>
                     <div class="col-12">
                         <hr>

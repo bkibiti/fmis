@@ -58,7 +58,7 @@ class DashboardTest extends TestCase
             'start_date' => '2024-01-01',
             'end_date' => '2026-12-31',
             'monthly_amount' => $amount,
-            'penalty_percent' => 10,
+            'penalty_amount' => 4000,
         ]);
 
         return MemberDue::create([
@@ -168,7 +168,7 @@ class DashboardTest extends TestCase
             'start_date' => '2025-01-01',
             'end_date' => '2025-12-31',
             'monthly_amount' => 40000,
-            'penalty_percent' => 10,
+            'penalty_amount' => 4000,
         ]);
 
         $paid = Member::factory()->create();

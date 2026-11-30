@@ -46,12 +46,14 @@ class ContributionController extends Controller
     }
 
     /**
+     * The register covers every member, so its years are those of the longest-standing one.
+     *
      * @return array<int, int>
      */
     private function availableYears(): array
     {
-        $thisYear = (int) now()->year;
+        $earliestMember = Member::query()->whereNotNull('created_at')->oldest()->first() ?? new Member;
 
-        return range($thisYear - 2, $thisYear + 1);
+        return $earliestMember->statementYears();
     }
 }

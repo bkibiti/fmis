@@ -49,7 +49,7 @@ class LoanLedgerTest extends TestCase
             'start_date' => '2025-01-01',
             'end_date' => '2025-01-31',
             'monthly_amount' => $amount,
-            'penalty_percent' => 0,
+            'penalty_amount' => 0,
         ]);
 
         $member->created_at = '2025-01-01';
@@ -69,14 +69,14 @@ class LoanLedgerTest extends TestCase
     }
 
     /**
-     * A disbursed 2-installment, 0% interest, 10%/month-penalty loan released 2026-01-10:
+     * A 2-installment, 0% interest, 10%/month-penalty loan released 2026-01-10:
      * TZS 50,000 due on 2026-02-10 and 2026-03-10 (period ends 2026-03-10).
      */
     private function disbursedLoan(): Loan
     {
         $member = Member::factory()->create();
         $officer = User::factory()->create();
-        $this->contributionsOf($member, 1_000_000); // keeps the 80% threshold well above 100,000
+        $this->contributionsOf($member, 1_000_000);
 
         $loanType = LoanType::create([
             'name' => 'Standard',
@@ -90,11 +90,10 @@ class LoanLedgerTest extends TestCase
             'is_active' => true,
         ]);
 
-        $loan = $this->loanService->apply($member, $loanType, 100000, 2, null, [], $officer);
-        $this->loanService->approve($loan, $officer);
-        $this->loanService->disburse($loan, $officer, '2026-01-10', PaymentMethod::first()->id, null, null);
+        // "Today" is the release date, so no penalty exists until a test moves the clock on.
+        Carbon::setTestNow('2026-01-10');
 
-        return $loan->refresh();
+        return $this->loanService->record($member, $loanType, 100000, 2, '2026-01-10', PaymentMethod::first()->id, $officer);
     }
 
     private function repay(Loan $loan, float $amount, string $paidOn): Payment

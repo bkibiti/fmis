@@ -6,7 +6,6 @@ use App\Http\Controllers\ContributionController;
 use App\Http\Controllers\ContributionSettingController;
 use App\Http\Controllers\ExpenseCategoryController;
 use App\Http\Controllers\ExpenseController;
-use App\Http\Controllers\OtherIncomeController;
 use App\Http\Controllers\FineTypeController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LoanController;
@@ -14,10 +13,10 @@ use App\Http\Controllers\LoanTypeController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberFineController;
 use App\Http\Controllers\MemberLoginController;
-use App\Http\Controllers\MyGuaranteeController;
 use App\Http\Controllers\MyLoanController;
 use App\Http\Controllers\MyProfileController;
 use App\Http\Controllers\MyStatementController;
+use App\Http\Controllers\OtherIncomeController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\PaymentTypeController;
@@ -50,15 +49,7 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
         Route::get('statement/pdf', [MyStatementController::class, 'pdf'])->name('statement.pdf');
 
         Route::get('loans', [MyLoanController::class, 'index'])->name('loans.index');
-        Route::get('loans/create', [MyLoanController::class, 'create'])->name('loans.create');
-        Route::get('loans/preview', [MyLoanController::class, 'preview'])->name('loans.preview');
-        Route::post('loans', [MyLoanController::class, 'store'])->name('loans.store');
         Route::get('loans/{loan}', [MyLoanController::class, 'show'])->name('loans.show');
-        Route::post('loans/{loan}/cancel', [MyLoanController::class, 'cancel'])->name('loans.cancel');
-
-        Route::get('guarantees', [MyGuaranteeController::class, 'index'])->name('guarantees.index');
-        Route::post('guarantees/{guarantor}/accept', [MyGuaranteeController::class, 'accept'])->name('guarantees.accept');
-        Route::post('guarantees/{guarantor}/decline', [MyGuaranteeController::class, 'decline'])->name('guarantees.decline');
 
         Route::get('profile', [MyProfileController::class, 'edit'])->name('profile');
         Route::put('profile', [MyProfileController::class, 'update'])->name('profile.update');
@@ -122,14 +113,8 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
     Route::post('loans', [LoanController::class, 'store'])->name('loans.store')->middleware('can:Manage Loans');
     Route::get('loans/preview', [LoanController::class, 'preview'])->name('loans.preview')->middleware('can:Manage Loans');
     Route::get('loans/{loan}', [LoanController::class, 'show'])->name('loans.show')->middleware('can:View Loans');
-    Route::post('loans/{loan}/guarantors', [LoanController::class, 'storeGuarantor'])->name('loans.guarantors.store')->middleware('can:Manage Loans');
-    Route::delete('loans/{loan}/guarantors/{guarantor}', [LoanController::class, 'destroyGuarantor'])->name('loans.guarantors.destroy')->middleware('can:Manage Loans');
-    Route::post('loans/{loan}/guarantors/{guarantor}/respond', [LoanController::class, 'respondGuarantor'])->name('loans.guarantors.respond')->middleware('can:Manage Loans');
-    Route::post('loans/{loan}/approve', [LoanController::class, 'approve'])->name('loans.approve')->middleware('can:Approve Loans');
-    Route::post('loans/{loan}/reject', [LoanController::class, 'reject'])->name('loans.reject')->middleware('can:Approve Loans');
-    Route::post('loans/{loan}/cancel', [LoanController::class, 'cancel'])->name('loans.cancel')->middleware('can:Manage Loans');
-    Route::post('loans/{loan}/disburse', [LoanController::class, 'disburse'])->name('loans.disburse')->middleware('can:Disburse Loans');
-    Route::put('loans/{loan}/disbursement-date', [LoanController::class, 'updateDisbursementDate'])->name('loans.disbursement-date')->middleware('can:Disburse Loans');
+    Route::put('loans/{loan}/disbursement-date', [LoanController::class, 'updateDisbursementDate'])->name('loans.disbursement-date')->middleware('can:Manage Loans');
+    Route::delete('loans/{loan}', [LoanController::class, 'destroy'])->name('loans.destroy')->middleware('can:Manage Loans');
 
     // Contributions: register + payments
     Route::get('contributions/register', [ContributionController::class, 'register'])->name('contributions.register')->middleware('can:View Contributions');
@@ -161,6 +146,7 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
     Route::get('expense-management/record', [ExpenseController::class, 'create'])->name('expense.create');
     Route::post('expense-management/expenses', [ExpenseController::class, 'store'])->name('expense.store');
     Route::post('expense-management/expense-update', [ExpenseController::class, 'update'])->name('expense.update');
+    Route::delete('expense-management/expense-delete', [ExpenseController::class, 'destroy'])->name('expense.destroy');
     Route::get('expense-management/expense-search', [ExpenseController::class, 'search'])->name('expense.search');
 
     /* other income (group income not belonging to a member) */

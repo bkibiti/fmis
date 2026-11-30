@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\ContributionSetting;
-use App\Models\LoanGuarantor;
 use App\Models\Member;
 use App\Models\MemberDue;
 use App\Models\MemberFine;
@@ -253,7 +252,7 @@ class DashboardService
     /**
      * The "My summary" row shown above the group dashboard to a user linked to a member
      * (spec section 4): their own arrears, current-month status, active loan balance and
-     * next installment, and pending guarantee requests.
+     * next installment.
      *
      * @return array<string, mixed>
      */
@@ -293,7 +292,6 @@ class DashboardService
             'active_loan' => $activeLoan,
             'active_loan_balance' => $activeLoan?->outstandingBalance(),
             'next_installment' => $nextInstallment,
-            'pending_guarantees' => $member->guarantees()->where('status', LoanGuarantor::STATUS_PENDING)->count(),
         ];
     }
 }

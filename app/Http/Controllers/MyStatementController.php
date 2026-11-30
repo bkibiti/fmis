@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\ContributionSetting;
 use App\Models\Loan;
-use App\Models\LoanGuarantor;
 use App\Models\LoanInstallment;
+use App\Models\LoanType;
 use App\Models\Member;
 use App\Models\MemberDue;
 use App\Models\MemberPenalty;
@@ -34,12 +34,11 @@ class MyStatementController extends Controller
 
         return view('account.statement', [
             ...$data,
-            'years' => range(now()->year - 2, now()->year + 1),
+            'years' => $member->statementYears(),
             'summary' => $summary,
             'status' => $this->status($summary),
             'upcoming' => $this->upcoming($member, $summary),
             'rules' => $this->rules($summary),
-            'guarantees' => $this->guarantees($member),
             'loans' => $loans,
             'contributedThisYear' => (float) $data['payments']
                 ->filter(fn ($p) => $p->paid_on->year === now()->year && in_array($p->paymentType?->ledger_role, ['monthly_fee', 'penalty', 'none'], true))
@@ -103,7 +102,7 @@ class MyStatementController extends Controller
             ? 'you have <b>'.formatAmount($arrears).'</b> in contribution arrears (unpaid fees, penalties or fines).'
             : 'your contributions are fully paid up to date.';
 
-        if ($loan && $loan['released']) {
+        if ($loan) {
             if ($loanOverdue > 0) {
                 $parts[] = 'Your loan has <b>'.formatAmount($loanOverdue).' overdue</b>.';
             }
@@ -115,7 +114,7 @@ class MyStatementController extends Controller
             }
         }
 
-        if ($loan && $loan['released'] && ($loan['overdue'] || $loanOverdue > 0)) {
+        if ($loan && ($loan['overdue'] || $loanOverdue > 0)) {
             return ['label' => 'Loan overdue', 'tone' => 'warning', 'message' => implode(' ', $parts)];
         }
         if ($arrears > 0) {
@@ -185,7 +184,7 @@ class MyStatementController extends Controller
      * Penalty rules for the reminder line, from the current contribution setting and the
      * member's loan type.
      *
-     * @return array{fee_percent: ?float, loan_percent: ?float}
+     * @return array{fee_amount: ?float, loan_percent: ?float}
      */
     private function rules(array $summary): array
     {
@@ -197,44 +196,11 @@ class MyStatementController extends Controller
 
         // The member's own loan type; otherwise the active loan types' rate (all types share it today).
         $loanType = $summary['loan']['model']->loanType
-            ?? \App\Models\LoanType::query()->where('is_active', true)->orderByDesc('penalty_percent')->first();
+            ?? LoanType::query()->where('is_active', true)->orderByDesc('penalty_percent')->first();
 
         return [
-            'fee_percent' => $setting ? (float) $setting->penalty_percent : null,
+            'fee_amount' => $setting ? (float) $setting->penalty_amount : null,
             'loan_percent' => $loanType ? (float) $loanType->penalty_percent : null,
         ];
-    }
-
-    /**
-     * Loans this member guarantees, with how the borrower is doing.
-     *
-     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
-     */
-    private function guarantees(Member $member)
-    {
-        $today = now()->toDateString();
-
-        return $member->guarantees()->with(['loan.member', 'loan.loanType', 'loan.installments', 'loan.penalties'])->get()
-            ->filter(fn (LoanGuarantor $g) => $g->loan !== null)
-            ->map(function (LoanGuarantor $g) use ($today) {
-                $loan = $g->loan;
-                [$label, $tone] = match (true) {
-                    $g->status === LoanGuarantor::STATUS_PENDING => ['Waiting for your answer', 'warning'],
-                    $g->status === LoanGuarantor::STATUS_DECLINED => ['You declined', 'secondary'],
-                    $loan->status === Loan::STATUS_COMPLETED => ['Completed', 'secondary'],
-                    $loan->status === Loan::STATUS_DISBURSED && ($loan->isOverdue($today) || $loan->installments->contains(fn ($i) => $i->balance() > 0 && $i->due_date->toDateString() < $today)) => ['Behind on repayments', 'danger'],
-                    $loan->status === Loan::STATUS_DISBURSED => ['Repaying on time', 'success'],
-                    in_array($loan->status, [Loan::STATUS_REJECTED, Loan::STATUS_CANCELLED], true) => ['Loan not given', 'secondary'],
-                    default => ['Loan not yet released', 'info'],
-                };
-
-                return [
-                    'borrower' => $loan->member?->name ?? '—',
-                    'loan' => ($loan->loanType?->name ?? 'Loan').' · '.formatAmount($loan->effectiveAmount()),
-                    'amount' => (float) $g->guaranteed_amount,
-                    'label' => $label,
-                    'tone' => $tone,
-                ];
-            })->values();
     }
 }

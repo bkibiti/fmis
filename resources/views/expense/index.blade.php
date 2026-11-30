@@ -124,14 +124,19 @@ Expense
                             <td>{{ $x->user->name ?? '—' }}</td>
                             @endcan
                                 @can('Edit Expenses')
-                                <td>
+                                <td style="white-space: nowrap">
 
                                     <a href="#">
                                         <button class="btn btn-info btn-sm" data-expense_description="{{$x->expense_description}}"
-                                            data-id="{{$x->id}}"   data-date="{{$x->created_at}}"  
+                                            data-id="{{$x->id}}"   data-date="{{$x->created_at}}"
                                             data-amount="{{$x->amount}}"    data-expense_category="{{$x->expense_category_id}}"
                                             type="button" data-bs-toggle="modal" data-bs-target="#edit">Edit</button>
                                     </a>
+                                    <button class="btn btn-outline-danger btn-sm" data-id="{{$x->id}}"
+                                        data-description="{{$x->expense_description}} ({{number_format($x->amount,2)}})"
+                                        type="button" data-bs-toggle="modal" data-bs-target="#delete-expense">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
                                 </td>
 
                                 @endcan
@@ -167,6 +172,7 @@ Expense
 </div>
 
 @include("expense.edit")
+@include("expense.delete")
 
 
 @endsection
@@ -199,6 +205,16 @@ Expense
         modal.find('.modal-body #expense_description2').val(button.data('expense_description'));
         modal.find('.modal-body #id').val(button.data('id'));
       });//end edit
+
+    $('#delete-expense').on('show.bs.modal', function (event) {
+        var button = $(event.relatedTarget)
+        var modal = $(this)
+
+        var message = "Are you sure you want to delete this expense: '".concat(button.data('description'), "'?");
+
+        modal.find('.modal-body #delete-expense-message').text(message);
+        modal.find('.modal-body #delete-expense-id').val(button.data('id'));
+      });//end delete-expense
 
 
 

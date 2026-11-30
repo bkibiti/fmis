@@ -34,14 +34,14 @@ class ContributionLedgerTest extends TestCase
         parent::tearDown();
     }
 
-    private function setting(string $start = '2025-01-01', string $end = '2025-12-31', float $amount = 40000, float $penaltyPercent = 10): ContributionSetting
+    private function setting(string $start = '2025-01-01', string $end = '2025-12-31', float $amount = 40000, float $penaltyAmount = 4000): ContributionSetting
     {
         return ContributionSetting::create([
             'name' => $start.' - '.$end,
             'start_date' => $start,
             'end_date' => $end,
             'monthly_amount' => $amount,
-            'penalty_percent' => $penaltyPercent,
+            'penalty_amount' => $penaltyAmount,
         ]);
     }
 
@@ -104,7 +104,7 @@ class ContributionLedgerTest extends TestCase
         $this->assertSame(0.0, (float) $due->amount_paid);
         $this->assertCount(1, $due->penalties);
         $this->assertSame('2025-02-01', $due->penalties->first()->charged_on->toDateString());
-        $this->assertEquals(4000, $due->penalties->first()->amount); // 10% of 40,000
+        $this->assertEquals(4000, $due->penalties->first()->amount); // the setting's fixed penalty amount
     }
 
     public function test_b_a_month_unpaid_for_3_month_ends_has_3_penalties(): void
@@ -124,7 +124,7 @@ class ContributionLedgerTest extends TestCase
         );
     }
 
-    public function test_c_penalty_is_a_percentage_of_the_outstanding_balance_after_a_partial_payment(): void
+    public function test_c_penalty_is_the_settings_fixed_amount_even_after_a_partial_payment(): void
     {
         $this->setting();
         $member = $this->memberSince('2025-01-10');
@@ -138,7 +138,7 @@ class ContributionLedgerTest extends TestCase
 
         $this->assertEquals(15000, $due->amount_paid);
         $this->assertCount(1, $due->penalties);
-        $this->assertEquals(2500, $due->penalties->first()->amount); // 10% of (40,000 - 15,000)
+        $this->assertEquals(4000, $due->penalties->first()->amount); // the fixed penalty, not scaled by the remaining balance
     }
 
     public function test_d_a_monthly_fee_pays_contributions_oldest_first_and_never_penalties(): void
@@ -185,6 +185,36 @@ class ContributionLedgerTest extends TestCase
 
         $statement = $this->ledger->statementForMember($member, 2025);
         $this->assertEquals(0, $statement['credit']);
+    }
+
+    public function test_e_months_paid_in_full_in_advance_show_as_paid_before_they_start(): void
+    {
+        $this->setting();
+        $member = $this->memberSince('2025-01-10');
+        // January, then February and March in advance, plus 5,000 short of a fourth month.
+        $this->monthlyFeePayment(['member_id' => $member->id, 'amount' => 125000, 'paid_on' => '2025-01-15']);
+
+        Carbon::setTestNow('2025-01-20');
+        $this->ledger->rebuildForMember($member);
+
+        $statement = $this->ledger->statementForMember($member, 2025);
+        $this->assertSame(['Paid on time', 'Paid on time', 'Paid on time'], array_column(array_slice($statement['months'], 0, 3), 'status'));
+        $this->assertSame(3, MemberDue::where('member_id', $member->id)->count());
+        $this->assertEquals(5000, $statement['credit']);
+        $this->assertEquals(0, $statement['arrears']);
+    }
+
+    public function test_e_advance_payment_stops_at_the_last_month_covered_by_a_setting(): void
+    {
+        $this->setting('2025-01-01', '2025-02-28');
+        $member = $this->memberSince('2025-01-10');
+        $this->monthlyFeePayment(['member_id' => $member->id, 'amount' => 200000, 'paid_on' => '2025-01-15']);
+
+        Carbon::setTestNow('2025-01-20');
+        $this->ledger->rebuildForMember($member);
+
+        $this->assertSame(2, MemberDue::where('member_id', $member->id)->count());
+        $this->assertEquals(120000, $this->ledger->statementForMember($member, 2025)['credit']);
     }
 
     public function test_f_a_back_dated_payment_removes_the_penalty_after_a_rebuild(): void
@@ -261,7 +291,8 @@ class ContributionLedgerTest extends TestCase
 
         $statement = $this->ledger->statementForMember($member, 2025);
         $this->assertEquals(0, $statement['credit']);
-        $this->assertEquals(40000, $statement['arrears']);
+        $this->assertEquals(40000, $statement['months'][0]['balance']);
+        $this->assertEquals(0, $statement['arrears']); // January isn't past due until after the 31st.
     }
 
     public function test_l_a_penalty_payment_clears_penalties_oldest_first_and_never_pays_a_contribution(): void
@@ -316,7 +347,7 @@ class ContributionLedgerTest extends TestCase
 
     public function test_no_penalty_before_the_penalties_start_date_then_all_unpaid_months_are_fined_on_it(): void
     {
-        $setting = $this->setting('2026-01-01', '2026-12-31', 500000, 5);
+        $setting = $this->setting('2026-01-01', '2026-12-31', 500000, 25000);
         $setting->update(['penalties_start_on' => '2026-03-01']);
 
         $member = $this->memberSince('2026-01-01');
@@ -324,27 +355,12 @@ class ContributionLedgerTest extends TestCase
         Carbon::setTestNow('2026-03-15');
         $this->ledger->rebuildForMember($member);
 
-        $jan = MemberDue::where('member_id', $member->id)->where('period', '2026-01-01')->first();
-        $feb = MemberDue::where('member_id', $member->id)->where('period', '2026-02-01')->first();
+        $jan = MemberDue::where('member_id', $member->id)->whereDate('period', '2026-01-01')->first();
+        $feb = MemberDue::where('member_id', $member->id)->whereDate('period', '2026-02-01')->first();
 
         // January's month-end (penalty would have been 1 Feb) passed before penalties started.
         $this->assertSame(['2026-03-01'], $jan->penalties()->get()->map(fn ($p) => $p->charged_on->toDateString())->all());
         $this->assertSame(['2026-03-01'], $feb->penalties()->get()->map(fn ($p) => $p->charged_on->toDateString())->all());
         $this->assertEquals(25000, $jan->penalties()->first()->amount);
-    }
-
-    public function test_penalties_are_rounded_to_the_nearest_100(): void
-    {
-        $this->setting('2025-01-01', '2025-12-31', 40000, 5);
-        $member = $this->memberSince('2025-01-10');
-
-        // 40,000 - 12,125 = 27,875 unpaid at the end of January: 5% = 1,393.75 -> 1,400.
-        $this->monthlyFeePayment(['member_id' => $member->id, 'amount' => 12125, 'paid_on' => '2025-01-20']);
-
-        Carbon::setTestNow('2025-02-15');
-        $this->ledger->rebuildForMember($member);
-
-        $jan = MemberDue::where('member_id', $member->id)->whereDate('period', '2025-01-01')->first();
-        $this->assertEquals(1400, $jan->penalties()->first()->amount);
     }
 }

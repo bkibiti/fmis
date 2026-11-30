@@ -34,7 +34,7 @@
     <div class="RowHeader">
         <div class="Column1">
                 @if ($logoPath = groupLogoPath())
-                    <img src="{{ $logoPath }}" height="40" width="80" alt="{{ groupName() }}">
+                    <img src="{{ $logoPath }}" height="40" width="121" alt="{{ groupName() }}">
                 @endif
         </div>
         <div class="Column2">

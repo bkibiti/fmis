@@ -19,7 +19,7 @@
 <body>
     <main class="login">
         <section class="login-brand">
-            <img class="login-brand__logo" src="{{ groupLogoWhiteUrl() }}" alt="{{ groupName() }}" width="240" height="121">
+            <img class="login-brand__logo" src="{{ groupLogoWhiteUrl() }}" alt="{{ groupName() }}" width="240" height="79">
 
             <div class="login-brand__middle">
                 <span class="login-brand__bar" aria-hidden="true"></span>

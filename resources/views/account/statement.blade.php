@@ -106,34 +106,27 @@
                     @php
                         $m = $loan['model'];
                         [$loanLabel, $loanTone] = match (true) {
-                            $loan['released'] && ($loan['overdue'] || ($summary['due']['loan_overdue'] ?? 0) > 0) => ['Overdue', 'warning'],
-                            $loan['released'] => ['Active', 'info'],
-                            default => ['In progress', 'secondary'],
+                            $loan['overdue'] || ($summary['due']['loan_overdue'] ?? 0) > 0 => ['Overdue', 'warning'],
+                            default => ['Active', 'info'],
                         };
                     @endphp
                     <div class="d-flex justify-content-between align-items-center">
                         <span class="ms-label">My loan</span>
                         <span class="ms-pill ms-pill-{{ $loanTone }}">{{ $loanLabel }}</span>
                     </div>
-                    @if ($loan['released'])
-                        <div class="ms-big">TZS {{ $tzs($loan['outstanding']) }} <span class="fs-6 fw-normal text-body-secondary">left</span></div>
-                        <div class="progress" style="height: 8px"><div class="progress-bar" style="width: {{ $loan['progress'] }}%; background: #2A3A8C"></div></div>
-                        <div class="small d-flex flex-column gap-1">
-                            <div class="d-flex justify-content-between"><span class="text-body-secondary">{{ $m->loanType?->name }} · {{ $tzs($loan['amount']) }}</span><span class="fw-semibold">{{ $loan['paid_count'] }} of {{ $loan['installment_count'] }} paid</span></div>
-                            <div class="d-flex justify-content-between"><span class="text-body-secondary">Repaid so far</span><span class="fw-semibold">{{ $tzs($m->installments->sum('amount_paid') + $m->penalties->sum('amount_paid')) }}</span></div>
-                            @if ($m->periodEndDate())
-                                <div class="d-flex justify-content-between"><span class="text-body-secondary">Loan ends</span><span class="fw-semibold">{{ $m->periodEndDate()->format('j M Y') }}</span></div>
-                            @endif
-                        </div>
-                    @else
-                        <div class="ms-big">TZS {{ $tzs($loan['amount']) }}</div>
-                        <div class="small text-body-secondary">{{ $m->loanType?->name }} · {{ ucfirst(str_replace('_', ' ', $m->status)) }}</div>
-                    @endif
+                    <div class="ms-big">TZS {{ $tzs($loan['outstanding']) }} <span class="fs-6 fw-normal text-body-secondary">left</span></div>
+                    <div class="progress" style="height: 8px"><div class="progress-bar" style="width: {{ $loan['progress'] }}%; background: #2A3A8C"></div></div>
+                    <div class="small d-flex flex-column gap-1">
+                        <div class="d-flex justify-content-between"><span class="text-body-secondary">{{ $m->loanType?->name }} · {{ $tzs($loan['amount']) }}</span><span class="fw-semibold">{{ $loan['paid_count'] }} of {{ $loan['installment_count'] }} paid</span></div>
+                        <div class="d-flex justify-content-between"><span class="text-body-secondary">Repaid so far</span><span class="fw-semibold">{{ $tzs($m->installments->sum('amount_paid') + $m->penalties->sum('amount_paid')) }}</span></div>
+                        @if ($m->periodEndDate())
+                            <div class="d-flex justify-content-between"><span class="text-body-secondary">Loan ends</span><span class="fw-semibold">{{ $m->periodEndDate()->format('j M Y') }}</span></div>
+                        @endif
+                    </div>
                     <a href="{{ route('account.loans.show', $m) }}" class="small mt-auto">View loan &rarr;</a>
                 @else
                     <div class="ms-label">My loan</div>
                     <div class="ms-big">No active loan</div>
-                    <a href="{{ route('account.loans.create') }}" class="small mt-auto">Apply for a loan &rarr;</a>
                 @endif
             </div>
         </div>
@@ -187,8 +180,8 @@
     </div>
 </div>
 
-{{-- Coming up + guarantees --}}
-<div class="col-lg-6 mb-3">
+{{-- Coming up --}}
+<div class="col-12 mb-3">
     <div class="ms-card h-100">
         <h6 class="fw-bold mb-2">Coming up</h6>
         @forelse ($upcoming as $item)
@@ -202,24 +195,6 @@
       
     </div>
 </div>
-<div class="col-lg-6 mb-3">
-    <div class="ms-card h-100">
-        <div class="d-flex justify-content-between align-items-baseline mb-2">
-            <h6 class="fw-bold mb-0">Loans I guarantee</h6>
-            <a href="{{ route('account.guarantees.index') }}" class="small">Guarantee requests &rarr;</a>
-        </div>
-        @forelse ($guarantees as $g)
-            <div class="ms-row">
-                <span>{{ $g['borrower'] }} · {{ $g['loan'] }}</span>
-                <span class="text-nowrap"><b>{{ $tzs($g['amount']) }}</b> <span class="ms-pill ms-pill-{{ $g['tone'] }} ms-1">{{ $g['label'] }}</span></span>
-            </div>
-        @empty
-            <div class="small text-body-secondary">You are not guaranteeing any loans.</div>
-        @endforelse
-       
-    </div>
-</div>
-
 {{-- Tabs --}}
 <div class="col-lg-12">
     <div class="card mb-3">

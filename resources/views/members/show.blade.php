@@ -107,18 +107,13 @@
                         @if ($l)
                             @if ($l['overdue'])
                                 <span class="badge text-bg-danger">Overdue</span>
-                            @elseif ($l['released'])
-                                <span class="badge text-bg-primary">Active</span>
                             @else
-                                <span class="badge text-bg-secondary">{{ ucfirst(str_replace('_', ' ', $l['model']->status)) }}</span>
+                                <span class="badge text-bg-primary">Active</span>
                             @endif
                         @endif
                     </div>
                     @if (! $l)
                         <div class="fs-4 fw-bold text-body-secondary">No active loan</div>
-                    @elseif (! $l['released'])
-                        <div class="fs-4 fw-bold">TZS {{ $tzs($l['amount']) }}</div>
-                        <div class="small text-body-secondary">{{ $l['model']->loanType->name }} · applied, not yet released</div>
                     @else
                         <div class="fs-4 fw-bold">TZS {{ $tzs($l['outstanding']) }} <span class="fs-6 fw-normal text-body-secondary">outstanding</span></div>
                         <div class="progress" style="height: 8px" role="progressbar" aria-label="Loan repaid" aria-valuenow="{{ $l['progress'] }}" aria-valuemin="0" aria-valuemax="100">
@@ -290,8 +285,6 @@
                                         <th>Charged on</th>
                                         <th>Type</th>
                                         <th>For month</th>
-                                        <th class="text-end">Unpaid fee (base)</th>
-                                        <th class="text-end">Rate</th>
                                         <th class="text-end">Penalty</th>
                                         <th class="text-end">Paid</th>
                                         <th class="text-end">Balance</th>
@@ -312,8 +305,6 @@
                                                 @endif
                                             </td>
                                             <td>{{ $charge->for_month?->format('M Y') ?? '—' }}</td>
-                                            <td class="text-end">{{ $charge->base !== null ? formatAmount($charge->base) : '—' }}</td>
-                                            <td class="text-end">{{ $charge->rate !== null ? rtrim(rtrim(number_format($charge->rate, 2), '0'), '.').'%' : '—' }}</td>
                                             <td class="text-end fw-semibold">{{ formatAmount($charge->amount) }}</td>
                                             <td class="text-end">{{ formatAmount($charge->amount_paid) }}</td>
                                             <td class="text-end {{ $charge->balance > 0 ? 'text-danger fw-semibold' : '' }}">{{ formatAmount($charge->balance) }}</td>
@@ -346,13 +337,13 @@
                                             @endcan
                                         </tr>
                                     @empty
-                                        <tr><td colspan="10" class="text-muted p-3">No penalties or fines charged.</td></tr>
+                                        <tr><td colspan="8" class="text-muted p-3">No penalties or fines charged.</td></tr>
                                     @endforelse
                                 </tbody>
                                 @if ($feeCharges->isNotEmpty())
                                     <tfoot>
                                         <tr class="fw-bold">
-                                            <td colspan="5">Total ({{ $feeCharges->count() }})</td>
+                                            <td colspan="3">Total ({{ $feeCharges->count() }})</td>
                                             <td class="text-end">{{ formatAmount($penCharged) }}</td>
                                             <td class="text-end">{{ formatAmount($penPaid) }}</td>
                                             <td class="text-end">{{ formatAmount($penCharged - $penPaid) }}</td>
@@ -400,30 +391,12 @@
                                 <tr>
                                     <td>{{ $loan->loanType->name }}</td>
                                     <td class="text-end">{{ formatAmount($loan->effectiveAmount()) }}</td>
-                                    <td>{{ ucfirst(str_replace('_', ' ', $loan->status)) }}</td>
+                                    <td>{{ $loan->status === 'disbursed' ? 'Active' : ucfirst($loan->status) }}</td>
                                     <td class="text-end">{{ formatAmount($loan->outstandingBalance()) }}</td>
                                     <td class="text-end"><a href="{{ route('loans.show', $loan) }}" class="btn btn-outline-primary btn-sm">View</a></td>
                                 </tr>
                             @empty
                                 <tr><td colspan="5" class="text-muted p-3">No loans.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-</div>
-                            <div class="px-3 pt-3 pb-2 fw-semibold">Guarantees given</div>
-                            <div class="table-responsive">
-                    <table class="table table-sm table-hover mb-0">
-                        <thead><tr><th>Borrower</th><th class="text-end">Guaranteed</th><th>Status</th><th></th></tr></thead>
-                        <tbody>
-                            @forelse ($guarantees as $guarantee)
-                                <tr>
-                                    <td>{{ $guarantee->loan->member->name }}</td>
-                                    <td class="text-end">{{ formatAmount($guarantee->guaranteed_amount) }}</td>
-                                    <td>{{ ucfirst($guarantee->status) }}</td>
-                                    <td class="text-end"><a href="{{ route('loans.show', $guarantee->loan) }}" class="btn btn-outline-primary btn-sm">View</a></td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="4" class="text-muted p-3">No guarantees given.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

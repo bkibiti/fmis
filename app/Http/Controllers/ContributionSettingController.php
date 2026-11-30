@@ -74,11 +74,10 @@ class ContributionSettingController extends Controller
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
             'monthly_amount' => 'required|numeric|min:0.01',
-            'penalty_percent' => 'required|numeric|min:0|max:100',
+            'penalty_amount' => 'required|numeric|min:0',
             // Editable even when the setting is locked: it only decides from when unpaid months
             // are fined, and the ledger is rebuilt after saving.
             'penalties_start_on' => 'nullable|date',
-            'notes' => 'nullable|string|max:1000',
         ]);
 
         $start = CarbonImmutable::parse($data['start_date']);
@@ -93,11 +92,11 @@ class ContributionSettingController extends Controller
         }
 
         if ($locked) {
-            // Dates, amount and penalty % are locked once any payment has been allocated under this setting.
+            // Dates, amount and penalty amount are locked once any payment has been allocated under this setting.
             $data['start_date'] = $setting->start_date->toDateString();
             $data['end_date'] = $setting->end_date->toDateString();
             $data['monthly_amount'] = $setting->monthly_amount;
-            $data['penalty_percent'] = $setting->penalty_percent;
+            $data['penalty_amount'] = $setting->penalty_amount;
         } else {
             $overlap = ContributionSetting::query()
                 ->when($setting, fn ($q) => $q->where('id', '!=', $setting->id))

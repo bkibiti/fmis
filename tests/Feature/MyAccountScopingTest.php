@@ -47,7 +47,7 @@ class MyAccountScopingTest extends TestCase
         ]);
     }
 
-    private function loanFor(Member $member, string $status = Loan::STATUS_PENDING_APPROVAL): Loan
+    private function loanFor(Member $member, string $status = Loan::STATUS_DISBURSED): Loan
     {
         return Loan::create([
             'member_id' => $member->id,
@@ -58,9 +58,7 @@ class MyAccountScopingTest extends TestCase
             'interest_rate' => 5,
             'penalty_percent' => 5,
             'status' => $status,
-            'applicant_contributions_total' => 0,
-            'required_guarantee_amount' => 0,
-            'applied_at' => now(),
+            'disbursed_on' => now()->toDateString(),
         ]);
     }
 
@@ -120,19 +118,5 @@ class MyAccountScopingTest extends TestCase
         $response = $this->actingAs($user)->get(route('account.loans.show', $otherLoan));
 
         $response->assertForbidden();
-    }
-
-    public function test_c_cancelling_another_members_loan_is_forbidden(): void
-    {
-        $me = Member::factory()->create();
-        $other = Member::factory()->create();
-        $user = $this->linkedUser($me);
-
-        $otherLoan = $this->loanFor($other, Loan::STATUS_PENDING_APPROVAL);
-
-        $response = $this->actingAs($user)->post(route('account.loans.cancel', $otherLoan));
-
-        $response->assertForbidden();
-        $this->assertSame(Loan::STATUS_PENDING_APPROVAL, $otherLoan->refresh()->status);
     }
 }

@@ -5,18 +5,13 @@
     $overdue = $loan->isOverdue($today);
     $statusLabel = match (true) {
         $overdue => 'Overdue',
-        $loan->status === 'pending_guarantors' => 'Pending guarantors',
-        $loan->status === 'pending_approval' => 'Pending approval',
         $loan->status === 'disbursed' => 'Active',
         default => ucfirst($loan->status),
     };
     $statusBadge = match (true) {
         $overdue => 'text-bg-danger',
-        in_array($loan->status, ['pending_guarantors', 'pending_approval']) => 'text-bg-warning',
-        $loan->status === 'approved' => 'text-bg-info',
         $loan->status === 'disbursed' => 'text-bg-success',
-        $loan->status === 'completed' => 'text-bg-secondary',
-        default => 'text-bg-danger',
+        default => 'text-bg-secondary',
     };
 @endphp
 
@@ -36,29 +31,23 @@
         <span class="badge {{ $statusBadge }} fs-6">{{ $statusLabel }}</span>
         <span class="ms-2">{{ $loan->loanType->name }} — {{ $loan->interest_method === 'fixed' ? 'Fixed' : 'Monthly reducing' }} @ {{ formatAmount($loan->interest_rate) }}%</span>
     </div>
-    @if (in_array($loan->status, ['pending_guarantors', 'pending_approval']))
-        <form method="POST" action="{{ route('account.loans.cancel', $loan) }}" onsubmit="return confirm('Cancel this loan application?');">
-            @csrf
-            <button type="submit" class="btn btn-outline-secondary btn-sm">Cancel application</button>
-        </form>
-    @endif
 </div>
 
 <div class="col-md-3 mb-3">
     <div class="card text-center"><div class="card-body">
-        <div class="text-body-secondary small text-uppercase">Requested</div>
-        <div class="fs-5 fw-bold">TZS {{ formatAmount($loan->requested_amount) }} / {{ $loan->requested_duration_months }} mo</div>
+        <div class="text-body-secondary small text-uppercase">Loan</div>
+        <div class="fs-5 fw-bold">TZS {{ formatAmount($loan->effectiveAmount()) }} / {{ $loan->effectiveDurationMonths() }} mo</div>
     </div></div>
 </div>
 <div class="col-md-3 mb-3">
     <div class="card text-center"><div class="card-body">
-        <div class="text-body-secondary small text-uppercase">Approved</div>
-        <div class="fs-5 fw-bold">{{ $loan->approved_amount !== null ? 'TZS '.formatAmount($loan->approved_amount).' / '.$loan->approved_duration_months.' mo' : '—' }}</div>
+        <div class="text-body-secondary small text-uppercase">Total to pay</div>
+        <div class="fs-5 fw-bold">TZS {{ formatAmount($loan->totalPayable()) }}</div>
     </div></div>
 </div>
 <div class="col-md-3 mb-3">
     <div class="card text-center"><div class="card-body">
-        <div class="text-body-secondary small text-uppercase">Disbursed on</div>
+        <div class="text-body-secondary small text-uppercase">Released on</div>
         <div class="fs-5 fw-bold">{{ $loan->disbursed_on?->format('j M Y') ?? '—' }}</div>
     </div></div>
 </div>
@@ -71,43 +60,6 @@
 
 @if ($loan->purpose)
     <div class="col-12 mb-3"><div class="card"><div class="card-body"><strong>Purpose:</strong> {{ $loan->purpose }}</div></div></div>
-@endif
-
-@if ($loan->requiresGuarantors() || $loan->guarantors->isNotEmpty())
-    <div class="col-12 mb-3">
-        <div class="card">
-            <div class="card-header">
-                <h3 class="card-title">Guarantors</h3>
-                <div class="text-muted small">
-                    Required: TZS {{ formatAmount($loan->required_guarantee_amount) }}.
-                    Accepted so far: TZS {{ formatAmount($loan->acceptedGuaranteeAmount()) }}.
-                </div>
-            </div>
-            <div class="card-body p-0">
-                <div class="table-responsive">
-                    <table class="table table-sm mb-0">
-                        <thead><tr><th>Guarantor</th><th class="text-end">Amount</th><th>Status</th><th>Responded</th></tr></thead>
-                        <tbody>
-                            @forelse ($loan->guarantors as $guarantor)
-                                <tr>
-                                    <td>{{ $guarantor->guarantorMember->name }}</td>
-                                    <td class="text-end">{{ formatAmount($guarantor->guaranteed_amount) }}</td>
-                                    <td>
-                                        <span class="badge {{ match($guarantor->status) { 'accepted' => 'text-bg-success', 'declined' => 'text-bg-danger', default => 'text-bg-warning' } }}">
-                                            {{ ucfirst($guarantor->status) }}
-                                        </span>
-                                    </td>
-                                    <td>{{ $guarantor->responded_at?->format('j M Y') }}</td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="4" class="text-muted p-3">No guarantors yet.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
 @endif
 
 <div class="col-12">
@@ -139,7 +91,7 @@
                                         <td>{{ $installment->isFullyPaid() ? 'Paid' : ($installment->amount_paid > 0 ? 'Partly paid' : 'Unpaid') }}</td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="8" class="text-muted p-3">No schedule yet — the loan has not been disbursed.</td></tr>
+                                    <tr><td colspan="8" class="text-muted p-3">No schedule.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>

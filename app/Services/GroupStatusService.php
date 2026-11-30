@@ -126,10 +126,13 @@ class GroupStatusService
         $interest = $loanFigures['interest_received'];
         $loanPenalties = $loanFigures['penalties_received'];
 
+        // "None"-type payments (e.g. registration fees) are listed under their own type name.
+        $otherPayments = $this->paymentsOutsideLedgers();
+
         // Anything not explained by the lines above is loan income: mostly the extra principal from
         // rounding installments up (members repay slightly more than they borrowed), plus any loan
-        // overpayment or "none"-type payment. It is shown as part of the Loan interest line.
-        $other = round($fund - ($fees + $fines + $interest + $loanPenalties + $otherIncome - $expenses), 2);
+        // overpayment. It is shown as part of the Loan interest line.
+        $other = round($fund - ($fees + $fines + $interest + $loanPenalties + $otherPayments->sum('total') + $otherIncome - $expenses), 2);
         $interest += $other;
         $other = 0.0;
 
@@ -142,11 +145,30 @@ class GroupStatusService
             'fines' => $fines,
             'interest' => $interest,
             'loan_penalties' => $loanPenalties,
+            'other_payments' => $otherPayments,
             'other' => $other,
             'other_income' => $otherIncome,
             'expenses' => $expenses,
             'cash_percent' => $fund > 0 ? (int) round(max(0, $cash) / $fund * 100) : 0,
         ];
+    }
+
+    /**
+     * Totals of payments that feed neither the contribution nor the loan ledger, per payment type.
+     *
+     * @return Collection<int, array{name: string, total: float}>
+     */
+    private function paymentsOutsideLedgers(): Collection
+    {
+        return Payment::query()
+            ->join('payment_types', 'payment_types.id', '=', 'payments.payment_type_id')
+            ->where('payment_types.ledger_role', PaymentType::ROLE_NONE)
+            ->selectRaw('payment_types.name as name, SUM(payments.amount) as total')
+            ->groupBy('payment_types.id', 'payment_types.name')
+            ->orderBy('payment_types.name')
+            ->toBase()
+            ->get()
+            ->map(fn ($row) => ['name' => $row->name, 'total' => (float) $row->total]);
     }
 
     /** @return array<string, float> */
@@ -245,8 +267,6 @@ class GroupStatusService
         $overdue = $released->filter(fn (Loan $l) => $l->isOverdue($todayStr));
 
         $counts = [
-            'Pending' => $loans->whereIn('status', [Loan::STATUS_PENDING_GUARANTORS, Loan::STATUS_PENDING_APPROVAL])->count(),
-            'Approved' => $loans->where('status', Loan::STATUS_APPROVED)->count(),
             'Active' => $released->where('status', Loan::STATUS_DISBURSED)->count() - $overdue->count(),
             'Overdue' => $overdue->count(),
             'Completed' => $released->where('status', Loan::STATUS_COMPLETED)->count(),

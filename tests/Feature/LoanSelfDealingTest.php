@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Loan;
-use App\Models\LoanGuarantor;
 use App\Models\LoanType;
 use App\Models\Member;
 use App\Models\PaymentMethod;
@@ -11,11 +10,11 @@ use App\Models\User;
 use App\Services\LoanService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
- * Spec (e): a Loan Officer cannot approve/reject their own loan, and a Treasurer cannot
- * disburse their own loan - the same restriction applies to a loan either is guaranteeing.
+ * Staff who are also members cannot record or delete their own loan; a Superuser can.
  */
 class LoanSelfDealingTest extends TestCase
 {
@@ -30,11 +29,9 @@ class LoanSelfDealingTest extends TestCase
         $this->service = app(LoanService::class);
     }
 
-    private ?LoanType $loanType = null;
-
-    private function loanType(): LoanType
+    private function record(Member $member, User $actingUser): Loan
     {
-        return $this->loanType ??= LoanType::create([
+        $loanType = LoanType::create([
             'name' => 'Standard',
             'interest_method' => LoanType::METHOD_FIXED,
             'interest_rate' => 5,
@@ -45,122 +42,56 @@ class LoanSelfDealingTest extends TestCase
             'penalty_percent' => 5,
             'is_active' => true,
         ]);
+
+        return $this->service->record($member, $loanType, 100000, 6, now()->toDateString(), PaymentMethod::first()->id, $actingUser);
     }
 
-    private function pendingApprovalLoanFor(Member $member): Loan
-    {
-        return Loan::create([
-            'member_id' => $member->id,
-            'loan_type_id' => $this->loanType()->id,
-            'requested_amount' => 100000,
-            'requested_duration_months' => 6,
-            'interest_method' => LoanType::METHOD_FIXED,
-            'interest_rate' => 5,
-            'penalty_percent' => 5,
-            'status' => Loan::STATUS_PENDING_APPROVAL,
-            'applicant_contributions_total' => 0,
-            'required_guarantee_amount' => 0,
-            'applied_at' => now(),
-        ]);
-    }
-
-    private function linkedUser(Member $member, string $role): User
+    private function linkedUser(Member $member, ?string $role = null): User
     {
         $user = User::factory()->create();
-        $user->assignRole($role);
+
+        if ($role !== null) {
+            $user->assignRole(Role::findOrCreate($role, 'web'));
+        }
+
         $member->user_id = $user->id;
         $member->save();
 
         return $user;
     }
 
-    public function test_e_a_loan_officer_cannot_approve_their_own_loan(): void
+    public function test_e_staff_cannot_record_their_own_loan(): void
     {
-        $officerMember = Member::factory()->create();
-        $officer = $this->linkedUser($officerMember, 'Loan Officer');
-        $loan = $this->pendingApprovalLoanFor($officerMember);
+        $member = Member::factory()->create();
+        $user = $this->linkedUser($member);
 
         $this->expectException(ValidationException::class);
 
-        $this->service->approve($loan, $officer);
+        $this->record($member, $user);
     }
 
-    public function test_e_a_loan_officer_cannot_approve_a_loan_they_are_guaranteeing(): void
+    public function test_e_staff_cannot_delete_their_own_loan(): void
     {
-        $officerMember = Member::factory()->create();
-        $officer = $this->linkedUser($officerMember, 'Loan Officer');
-        $applicant = Member::factory()->create();
-        $loan = $this->pendingApprovalLoanFor($applicant);
+        $member = Member::factory()->create();
+        $user = $this->linkedUser($member);
+        $user->givePermissionTo('Manage Loans');
+        $loan = $this->record($member, User::factory()->create());
 
-        LoanGuarantor::create([
-            'loan_id' => $loan->id,
-            'guarantor_member_id' => $officerMember->id,
-            'guaranteed_amount' => 20000,
-            'status' => LoanGuarantor::STATUS_ACCEPTED,
-        ]);
+        $response = $this->actingAs($user)->delete(route('loans.destroy', $loan));
 
-        $this->expectException(ValidationException::class);
-
-        $this->service->approve($loan, $officer);
+        $response->assertSessionHasErrors('member_id');
+        $this->assertModelExists($loan);
     }
 
-    public function test_e_this_restriction_surfaces_as_a_redirect_with_a_session_error_over_http(): void
+    public function test_a_superuser_can_record_and_delete_their_own_loan(): void
     {
-        $officerMember = Member::factory()->create();
-        $officer = $this->linkedUser($officerMember, 'Loan Officer');
-        $loan = $this->pendingApprovalLoanFor($officerMember);
-
-        $response = $this->actingAs($officer)->post(route('loans.approve', $loan));
-
-        $response->assertRedirect();
-        $response->assertSessionHasErrors('status');
-        $this->assertSame(Loan::STATUS_PENDING_APPROVAL, $loan->refresh()->status);
-    }
-
-    public function test_e_a_treasurer_cannot_disburse_their_own_loan(): void
-    {
-        $treasurerMember = Member::factory()->create();
-        $treasurer = $this->linkedUser($treasurerMember, 'Treasurer');
-        $loan = $this->pendingApprovalLoanFor($treasurerMember);
-        $loan->update(['status' => Loan::STATUS_APPROVED, 'approved_amount' => 100000, 'approved_duration_months' => 6]);
-
-        $this->expectException(ValidationException::class);
-
-        $this->service->disburse($loan, $treasurer, now()->toDateString(), PaymentMethod::first()->id, null, null);
-    }
-
-    public function test_e_a_treasurer_cannot_disburse_a_loan_they_are_guaranteeing(): void
-    {
-        $treasurerMember = Member::factory()->create();
-        $treasurer = $this->linkedUser($treasurerMember, 'Treasurer');
-        $applicant = Member::factory()->create();
-        $loan = $this->pendingApprovalLoanFor($applicant);
-        $loan->update(['status' => Loan::STATUS_APPROVED, 'approved_amount' => 100000, 'approved_duration_months' => 6]);
-
-        LoanGuarantor::create([
-            'loan_id' => $loan->id,
-            'guarantor_member_id' => $treasurerMember->id,
-            'guaranteed_amount' => 20000,
-            'status' => LoanGuarantor::STATUS_ACCEPTED,
-        ]);
-
-        $this->expectException(ValidationException::class);
-
-        $this->service->disburse($loan, $treasurer, now()->toDateString(), PaymentMethod::first()->id, null, null);
-    }
-
-    public function test_a_superuser_can_approve_and_disburse_their_own_loan(): void
-    {
-        \Spatie\Permission\Models\Role::findOrCreate('Superuser', 'web');
-
         $member = Member::factory()->create();
         $superuser = $this->linkedUser($member, 'Superuser');
-        $loan = $this->pendingApprovalLoanFor($member);
 
-        $this->service->approve($loan, $superuser);
-        $this->assertSame(Loan::STATUS_APPROVED, $loan->refresh()->status);
+        $loan = $this->record($member, $superuser);
+        $this->assertSame(Loan::STATUS_DISBURSED, $loan->status);
 
-        $this->service->disburse($loan, $superuser, now()->toDateString(), PaymentMethod::first()->id, null, null);
-        $this->assertSame(Loan::STATUS_DISBURSED, $loan->refresh()->status);
+        $this->service->delete($loan, $superuser);
+        $this->assertModelMissing($loan);
     }
 }

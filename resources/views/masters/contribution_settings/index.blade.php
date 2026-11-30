@@ -34,12 +34,6 @@
     </div>
     <div class="col-sm-6 col-xl-3 mb-3">
         <div class="card text-center"><div class="card-body">
-            <div class="text-body-secondary small text-uppercase">Penalty %</div>
-            <div class="fs-5 fw-bold">{{ rtrim(rtrim((string) $active->penalty_percent, '0'), '.') }}%</div>
-        </div></div>
-    </div>
-    <div class="col-sm-6 col-xl-3 mb-3">
-        <div class="card text-center"><div class="card-body">
             <div class="text-body-secondary small text-uppercase">Penalty Amount</div>
             <div class="fs-5 fw-bold">TZS {{ formatAmount($active->penaltyForFullMonth()) }}</div>
         </div></div>
@@ -68,8 +62,7 @@
                             <th>Start date</th>
                             <th>End date</th>
                             <th class="text-end">Monthly amount</th>
-                            <th class="text-end">Penalty %</th>
-                            <th class="text-end">Penalty / full month</th>
+                            <th class="text-end">Penalty / unpaid month</th>
                             <th>Status</th>
                             <th></th>
                         </tr>
@@ -82,7 +75,6 @@
                                 <td>{{ $setting->start_date->format('j M Y') }}</td>
                                 <td>{{ $setting->end_date->format('j M Y') }}</td>
                                 <td class="text-end">{{ formatAmount($setting->monthly_amount) }}</td>
-                                <td class="text-end">{{ rtrim(rtrim((string) $setting->penalty_percent, '0'), '.') }}%</td>
                                 <td class="text-end">{{ formatAmount($setting->penaltyForFullMonth()) }}</td>
                                 <td><span class="badge {{ $statusBadge($setting->status()) }}">{{ $setting->status() }}</span></td>
                                 <td class="text-end" style="white-space: nowrap">
@@ -92,7 +84,7 @@
                                             data-title="{{ $locked ? 'View contribution setting' : 'Edit contribution setting' }}" data-locked="{{ $locked ? 1 : 0 }}"
                                             data-name="{{ $setting->name }}" data-start="{{ $setting->start_date->toDateString() }}"
                                             data-end="{{ $setting->end_date->toDateString() }}" data-amount="{{ $setting->monthly_amount }}"
-                                            data-percent="{{ $setting->penalty_percent }}" data-notes="{{ $setting->notes }}"
+                                            data-penalty="{{ $setting->penalty_amount }}"
                                             data-penalties-start="{{ $setting->penalties_start_on?->toDateString() }}">
                                             {{ $locked ? 'View' : 'Edit' }}
                                         </button>
@@ -108,7 +100,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="8" class="text-muted p-3">No contribution settings yet.</td></tr>
+                            <tr><td colspan="7" class="text-muted p-3">No contribution settings yet.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

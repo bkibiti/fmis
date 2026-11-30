@@ -11,6 +11,7 @@ use App\Models\MemberFine;
 use App\Models\MemberPenalty;
 use App\Models\PaymentType;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 /**
  * The four summary cards for one member (total contributed, current loan, arrears, amount due
@@ -20,7 +21,7 @@ use Carbon\CarbonImmutable;
 class MemberSummaryService
 {
     /**
-     * @param  \Illuminate\Support\Collection  $payments  all the member's payments (any order)
+     * @param  Collection  $payments  all the member's payments (any order)
      * @param  array<string, mixed>  $statement  ContributionLedger::statementForMember() result
      * @return array<string, mixed>
      */
@@ -51,10 +52,9 @@ class MemberSummaryService
         $finesUnpaid = (float) $member->fines()->get()->sum(fn (MemberFine $f) => $f->balance());
         $currentMonthFee = (float) $dues->filter(fn (MemberDue $d) => $d->due_date->toDateString() >= $today && $d->due_date->toDateString() <= $monthEnd)->sum(fn (MemberDue $d) => $d->balance());
 
-        // 3. Current loan: the released (active) loan, else one still in the approval workflow.
+        // 3. Current loan: the one still being repaid.
         $loan = $member->loans()->with(['loanType', 'installments', 'penalties'])
-            ->whereIn('status', [Loan::STATUS_DISBURSED, Loan::STATUS_APPROVED, Loan::STATUS_PENDING_APPROVAL, Loan::STATUS_PENDING_GUARANTORS])
-            ->orderByRaw("status = 'disbursed' desc")->latest('id')->first();
+            ->whereIn('status', Loan::ACTIVE_STATUSES)->first();
 
         $loanSummary = null;
         $loanDueByMonthEnd = 0.0;
@@ -84,7 +84,6 @@ class MemberSummaryService
 
             $loanSummary = [
                 'model' => $loan,
-                'released' => $loan->status === Loan::STATUS_DISBURSED,
                 'overdue' => $loan->isOverdue($today),
                 'outstanding' => $loan->outstandingBalance(),
                 'amount' => $loan->effectiveAmount(),

@@ -77,11 +77,17 @@ class Member extends Model
     }
 
     /**
-     * Loans this member has agreed (or been asked) to guarantee for someone else.
+     * Years offered on this member's statement: from the year they joined (and at least the
+     * last two years) through next year.
+     *
+     * @return array<int, int>
      */
-    public function guarantees(): HasMany
+    public function statementYears(): array
     {
-        return $this->hasMany(LoanGuarantor::class, 'guarantor_member_id')->latest('id');
+        $thisYear = now()->year;
+        $joinedYear = $this->created_at?->copy()->setTimezone('Africa/Dar_es_Salaam')->year ?? $thisYear;
+
+        return range(min($joinedYear, $thisYear - 2), $thisYear + 1);
     }
 
     public function activeLoan(): ?Loan
@@ -90,8 +96,7 @@ class Member extends Model
     }
 
     /**
-     * Sum of all monthly dues this member has actually paid, across every year. Used by
-     * LoanEligibility for the guarantor threshold.
+     * Sum of all monthly dues this member has actually paid, across every year.
      */
     public function totalContributionsPaid(): float
     {

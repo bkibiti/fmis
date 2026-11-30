@@ -38,7 +38,7 @@ class ContributionSettingTest extends TestCase
             'start_date' => '2025-01-01',
             'end_date' => '2025-06-30',
             'monthly_amount' => 40000,
-            'penalty_percent' => 10,
+            'penalty_amount' => 4000,
         ]);
 
         $response = $this->actingAs($this->user)->post(route('contribution-settings.store'), [
@@ -46,7 +46,7 @@ class ContributionSettingTest extends TestCase
             'start_date' => '2025-04-01',
             'end_date' => '2025-09-30',
             'monthly_amount' => 40000,
-            'penalty_percent' => 10,
+            'penalty_amount' => 4000,
         ]);
 
         $response->assertSessionHasErrors('start_date');
@@ -60,7 +60,7 @@ class ContributionSettingTest extends TestCase
             'start_date' => '2025-01-01',
             'end_date' => '2025-12-31',
             'monthly_amount' => 40000,
-            'penalty_percent' => 10,
+            'penalty_amount' => 4000,
         ]);
 
         $member = Member::factory()->create();
@@ -82,7 +82,7 @@ class ContributionSettingTest extends TestCase
             'start_date' => '2025-02-01', // attempted change, should be ignored
             'end_date' => '2025-12-31',
             'monthly_amount' => 99999, // attempted change, should be ignored
-            'penalty_percent' => 50, // attempted change, should be ignored
+            'penalty_amount' => 50000, // attempted change, should be ignored
         ]);
 
         $response->assertSessionHasNoErrors();
@@ -90,7 +90,7 @@ class ContributionSettingTest extends TestCase
         $this->assertSame('2025 renamed', $setting->name);
         $this->assertSame('2025-01-01', $setting->start_date->toDateString());
         $this->assertEquals(40000, $setting->monthly_amount);
-        $this->assertEquals(10, $setting->penalty_percent);
+        $this->assertEquals(4000, $setting->penalty_amount);
     }
 
     public function test_h_a_setting_with_dues_cannot_be_deleted(): void
@@ -100,7 +100,7 @@ class ContributionSettingTest extends TestCase
             'start_date' => '2025-01-01',
             'end_date' => '2025-12-31',
             'monthly_amount' => 40000,
-            'penalty_percent' => 10,
+            'penalty_amount' => 4000,
         ]);
 
         $member = Member::factory()->create();

@@ -24,7 +24,7 @@ class ContributionDemoSeeder extends Seeder
             'start_date' => '2025-01-01',
             'end_date' => '2025-12-31',
             'monthly_amount' => 40000,
-            'penalty_percent' => 10,
+            'penalty_amount' => 4000,
         ]);
 
         ContributionSetting::create([
@@ -32,7 +32,7 @@ class ContributionDemoSeeder extends Seeder
             'start_date' => '2026-01-01',
             'end_date' => '2026-12-31',
             'monthly_amount' => 50000,
-            'penalty_percent' => 10,
+            'penalty_amount' => 5000,
         ]);
 
         $recordedBy = User::first()?->id;

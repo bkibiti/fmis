@@ -4,18 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\FineType;
 use App\Models\Loan;
-use App\Models\LoanInstallment;
 use App\Models\LoanPenalty;
 use App\Models\Member;
-use App\Models\MemberDue;
-use App\Models\MemberFine;
-use App\Models\MemberPenalty;
 use App\Models\Payment;
-use App\Models\PaymentType;
 use App\Models\User;
 use App\Services\ContributionLedger;
 use App\Services\MemberSummaryService;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -38,9 +32,8 @@ class MemberController extends Controller
         $statement = $ledger->statementForMember($member, $year);
         $payments = $member->payments()->with(['recorder', 'paymentType', 'paymentMethod'])
             ->reorder()->orderByDesc('paid_on')->orderByDesc('id')->get(); // newest first (the relation itself sorts oldest first)
-        $years = range(now()->year - 2, now()->year + 1);
+        $years = $member->statementYears();
         $loans = $member->loans()->with('loanType')->get();
-        $guarantees = $member->guarantees()->with('loan.member')->get();
         $linkableUsers = $member->user_id === null
             ? User::whereDoesntHave('member')->orderBy('name')->get()
             : collect();
@@ -61,7 +54,7 @@ class MemberController extends Controller
         $memberPosition = $position === false ? null : $position + 1;
 
         return view('members.show', compact(
-            'member', 'statement', 'year', 'years', 'payments', 'loans', 'guarantees', 'linkableUsers',
+            'member', 'statement', 'year', 'years', 'payments', 'loans', 'linkableUsers',
             'summary', 'feeChargeRecords', 'loanPenaltyRecords', 'fineTypes',
             'allMembers', 'previousMember', 'nextMember', 'memberPosition'
         ));

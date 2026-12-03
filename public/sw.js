@@ -8,7 +8,7 @@
  *
  * When you change this file, bump CACHE_VERSION (abg-v2, abg-v3, ...) so phones pick up the update.
  */
-const CACHE_VERSION = 'ff-v1';
+const CACHE_VERSION = 'ff-v2';
 
 const PRECACHE_URLS = [
     '/offline.html',
@@ -81,8 +81,10 @@ self.addEventListener('fetch', (event) => {
  */
 async function staleWhileRevalidate(event, request) {
     const cache = await caches.open(CACHE_VERSION);
-    // "?v=filemtime" versions are new files, but a precached plain URL is still a usable fallback
-    const cached = await cache.match(request) || await cache.match(request, { ignoreSearch: true });
+    // Only an exact match (same "?v=filemtime") is served from the cache. A new version must come
+    // from the network, or pages get new markup with old CSS. Another version of the same file
+    // is used only when the network is down.
+    const cached = await cache.match(request);
 
     const refresh = fetch(request)
         .then(async (response) => {
@@ -93,7 +95,7 @@ async function staleWhileRevalidate(event, request) {
 
             return response;
         })
-        .catch(() => cached || Response.error());
+        .catch(async () => cached || await cache.match(request, { ignoreSearch: true }) || Response.error());
 
     if (cached) {
         event.waitUntil(refresh);

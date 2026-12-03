@@ -10,7 +10,7 @@
     } else {
         $tabs = array_values(array_filter([
             ['route' => 'home', 'active' => ['home'], 'icon' => 'bi-house', 'iconOn' => 'bi-house-fill', 'label' => __('Home')],
-            auth()->user()->can('View Contributions')
+            auth()->user()->can('View Shares')
                 ? ['route' => 'shares.index', 'active' => ['shares.*'], 'icon' => 'bi-pie-chart', 'iconOn' => 'bi-pie-chart-fill', 'label' => __('Shares')] : null,
             auth()->user()->can('View Contributions')
                 ? ['route' => 'contributions.payments.index', 'active' => ['contributions.*'], 'icon' => 'bi-wallet2', 'iconOn' => 'bi-wallet-fill', 'label' => __('Payments')] : null,

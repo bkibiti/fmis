@@ -177,7 +177,7 @@
         <section class="sd-card">
             <div class="sd-card__head">
                 <h2>{{ __('Loan profit · :year', ['year' => $shares['year']]) }}</h2>
-                @can('View Contributions')<a href="{{ route('shares.index') }}">{{ __('Shares') }} →</a>@endcan
+                @can('View Shares')<a href="{{ route('shares.index') }}">{{ __('Shares') }} →</a>@endcan
             </div>
             <p class="sd-big ff-text-ok">{{ formatAmount($shares['profit']) }}</p>
             <p class="sd-muted mb-2">{{ __('Interest and penalties paid') }}</p>

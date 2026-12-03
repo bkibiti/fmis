@@ -72,7 +72,7 @@
     </li>
 @endcanany
 
-@can('View Contributions')
+@can('View Shares')
     <li class="nav-item">
         <a href="{{ route('shares.index') }}" class="nav-link {{ request()->routeIs('shares.*') ? 'active' : '' }}">
             <i class="nav-icon bi bi-pie-chart"></i>

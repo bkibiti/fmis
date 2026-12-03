@@ -14,7 +14,7 @@ class ExpenseController extends Controller
     private const LOCAL_TIMEZONE = 'Africa/Dar_es_Salaam';
 
     /**
-     * Expense history. With no filter it shows the latest 15 expenses (any date); with a date
+     * Expense history. With no filter it shows the latest 10 expenses (any date); with a date
      * range or category filter it shows every matching expense.
      * Users without "View Advanced Dashboard" only see the expenses they recorded.
      */
@@ -36,7 +36,7 @@ class ExpenseController extends Controller
                 ->get();
             $latestOnly = false;
         } else {
-            $Expenses = $query->orderByDesc('created_at')->orderByDesc('id')->limit(15)->get();
+            $Expenses = $query->orderByDesc('created_at')->orderByDesc('id')->limit(10)->get();
             $today = CarbonImmutable::now(self::LOCAL_TIMEZONE);
             $oldest = $Expenses->last()?->created_at;
             $fromDate = $oldest ? CarbonImmutable::parse($oldest)->setTimezone(self::LOCAL_TIMEZONE)->toDateString() : $today->startOfMonth()->toDateString();

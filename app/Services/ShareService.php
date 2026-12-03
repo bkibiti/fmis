@@ -139,6 +139,16 @@ class ShareService
             'per_share_full_year' => $totalShareMonths > 0 ? $pool * 12 / $totalShareMonths : 0.0,
             'is_final' => $year < CarbonImmutable::now(self::TIMEZONE)->year,
             'members' => $members,
+            // For the shares page: shares bought during the year, and the latest purchases.
+            'bought_in_year' => (int) $purchases->filter(fn ($p) => $p->paid_on->year === $year)->sum('shares'),
+            'recent' => $purchases->sortByDesc(fn ($p) => $p->paid_on->format('Ymd').str_pad((string) $p->id, 10, '0', STR_PAD_LEFT))
+                ->take(5)
+                ->map(fn ($p) => [
+                    'name' => $names[$p->member_id] ?? Member::query()->whereKey($p->member_id)->value('name') ?? 'Member',
+                    'paid_on' => CarbonImmutable::parse($p->paid_on),
+                    'shares' => (int) $p->shares,
+                    'amount' => (float) $p->amount,
+                ])->values(),
         ];
     }
 

@@ -76,6 +76,9 @@ class LoanController extends Controller
             'loanTypes' => $loanTypes,
             'memberId' => $memberId,
             'loanTypeId' => $loanTypeId,
+            // Loans still being repaid (late ones first) and fully repaid loans, for the list.
+            'activeLoans' => $grouped['overdue']->concat($grouped['active'])->values(),
+            'completedLoans' => $grouped['completed']->values(),
         ]);
     }
 

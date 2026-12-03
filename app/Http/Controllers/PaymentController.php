@@ -108,7 +108,11 @@ class PaymentController extends Controller
         $types = PaymentType::where('is_active', true)->orderBy('name')->get();
         $methods = PaymentMethod::where('is_active', true)->orderBy('name')->get();
         $defaultMethodId = $methods->first(fn ($m) => preg_replace('/[^a-z]/', '', strtolower($m->name)) === 'mkoba')?->id;
-        $defaultTypeId = $types->firstWhere('ledger_role', PaymentType::ROLE_MONTHLY_FEE)?->id;
+        // ?type=shares (the "Buy shares" button) starts on the Shares type.
+        $defaultTypeId = $request->query('type') === 'shares'
+            ? $types->firstWhere('ledger_role', PaymentType::ROLE_SHARES)?->id
+            : null;
+        $defaultTypeId ??= $types->firstWhere('ledger_role', PaymentType::ROLE_MONTHLY_FEE)?->id;
 
         $today = now($tz)->toDateString();
         $todayPayments = Payment::query()

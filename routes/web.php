@@ -119,7 +119,7 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
     Route::delete('loans/{loan}', [LoanController::class, 'destroy'])->name('loans.destroy')->middleware('can:Manage Loans');
 
     // Contributions: register + payments
-    Route::get('shares', [\App\Http\Controllers\ShareController::class, 'index'])->name('shares.index')->middleware('can:View Contributions');
+    Route::get('shares', [\App\Http\Controllers\ShareController::class, 'index'])->name('shares.index')->middleware('can:View Shares');
 
     Route::get('contributions/register', [ContributionController::class, 'register'])->name('contributions.register')->middleware('can:View Contributions');
 

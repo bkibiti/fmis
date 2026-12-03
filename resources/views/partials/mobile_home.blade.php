@@ -52,21 +52,6 @@
                 <span><i style="background: #1D6B3A"></i>M-Koba <b>{{ formatAmount(max(0, $m['cash'])) }}</b></span>
                 <span><i style="background: var(--ff-orange)"></i>{{ __('On loan') }} <b>{{ formatAmount($m['outside']) }}</b></span>
             </div>
-            @if ($shares['shares'] > 0)
-                <p class="ff-fund__note">
-                    {{ __('Group shares: :count (TZS :value)', ['count' => number_format($shares['shares']), 'value' => formatAmount($shares['value'])]) }}<br>
-                    {{ __('Profit so far ≈ TZS :amount per share held all year', ['amount' => formatAmount($shares['per_share_full_year'])]) }}
-                </p>
-            @endif
-            @if ($me['month_members'] > 0)
-                <p class="ff-fund__note">
-                    {!! __(':paid of :total members have paid for :month', [
-                        'paid' => '<b>'.$me['month_paid'].'</b>',
-                        'total' => '<b>'.$me['month_members'].'</b>',
-                        'month' => e($monthName),
-                    ]) !!}
-                </p>
-            @endif
         </section>
 
         {{-- What I owe --}}
@@ -206,7 +191,7 @@
             </div>
         </section>
 
-        <a href="{{ auth()->user()->can('View Contributions') ? route('shares.index') : '#' }}" class="ff-card ff-shares text-decoration-none">
+        <a href="{{ auth()->user()->can('View Shares') ? route('shares.index') : '#' }}" class="ff-card ff-shares text-decoration-none">
             <div class="ff-card__head ff-card__head--icon">
                 <i class="bi bi-pie-chart-fill" aria-hidden="true"></i>
                 <h2>{{ __('Shares') }}</h2>

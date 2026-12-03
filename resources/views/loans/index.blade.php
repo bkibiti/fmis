@@ -94,43 +94,70 @@
     </div>
 </div>
 
-{{-- Where the money is + status --}}
-<div class="col-lg-6 mb-3">
-    <div class="lo-card d-flex flex-column gap-3">
-        <h6 class="fw-bold mb-0">Where the loan money is</h6>
-        <div>
-            <div class="small text-body-secondary mb-1">Principal released · {{ $fmt($o['released']) }}</div>
-            <div class="lo-split mb-2">
-                <div style="flex: {{ $o['principal_back'] }}; background:#2E7D32"></div>
-                <div style="flex: {{ $o['principal_on_track'] }}; background:#2A3A8C"></div>
-                <div style="flex: {{ $o['principal_overdue'] }}; background:#D32F2F"></div>
-            </div>
-            <div class="d-flex flex-wrap gap-3 small">
-                <span><span class="lo-dot" style="background:#2E7D32"></span>Back in the group <b>{{ $fmt($o['principal_back']) }}</b></span>
-                <span><span class="lo-dot" style="background:#2A3A8C"></span>With members, on track <b>{{ $fmt($o['principal_on_track']) }}</b></span>
-                <span><span class="lo-dot" style="background:#D32F2F"></span>In overdue loans <b>{{ $fmt($o['principal_overdue']) }}</b></span>
-            </div>
+{{-- Active loans: one card per loan, overdue first (works on phones and desktop) --}}
+@php
+    $todayStr = now()->toDateString();
+    $weekAhead = now()->addDays(7)->toDateString();
+@endphp
+<div class="col-lg-8 mb-3">
+    <div class="lo-card">
+        <div class="d-flex justify-content-between align-items-baseline mb-2">
+            <h6 class="fw-bold mb-0">{{ __('Active loans') }}</h6>
+            <span class="small text-body-secondary">{{ trans_choice(':count loan|:count loans', $activeLoans->count()) }} · {{ formatAmount($activeLoans->sum(fn ($l) => $l->outstandingBalance())) }}</span>
         </div>
-        <div class="border-top pt-3">
-            <div class="d-flex justify-content-between small mb-1"><span class="text-body-secondary">Profit · interest + loan penalties</span><span>Earned <b>{{ $fmt($o['profit_earned']) }}</b> of <b>{{ $fmt($o['profit_expected']) }}</b></span></div>
-            <div class="lo-split mb-2">
-                <div style="flex: {{ $o['interest_received'] }}; background:#2A3A8C"></div>
-                <div style="flex: {{ $o['penalties_received'] }}; background:#6B78C2"></div>
-                <div style="flex: {{ $o['interest_due'] }}; background: repeating-linear-gradient(45deg, #D7DBEA 0 6px, #EEF0F6 6px 12px)"></div>
-            </div>
-            <div class="d-flex flex-wrap gap-3 small">
-                <span><span class="lo-dot" style="background:#2A3A8C"></span>Interest received <b>{{ $fmt($o['interest_received']) }}</b></span>
-                <span><span class="lo-dot" style="background:#6B78C2"></span>Penalties received <b>{{ $fmt($o['penalties_received']) }}</b></span>
-                <span><span class="lo-dot" style="background:#D7DBEA"></span>Interest to come <b>{{ $fmt($o['interest_due']) }}</b></span>
-            </div>
-            <div class="small text-body-secondary mt-2">
-                @if ($o['penalties_unpaid'] > 0)Plus <b class="text-danger">{{ $fmt($o['penalties_unpaid']) }}</b> in unpaid loan penalties (not counted until paid) · @endif
-                return so far <b class="text-body">{{ $o['return_pct'] }}%</b> of money lent
-            </div>
+        <div class="ff-loan-list">
+            @forelse ($activeLoans as $loan)
+                @php
+                    $pct = $loan->installments->isNotEmpty() ? $overviewService->repaidPercent($loan) : 0;
+                    $nextInstallment = $loan->installments->sortBy('number')->first(fn ($i) => $i->balance() > 0);
+                    $isOverdue = $loan->isOverdue($todayStr) || ($nextInstallment && $nextInstallment->due_date->toDateString() < $todayStr);
+                    $dueSoon = ! $isOverdue && $nextInstallment && $nextInstallment->due_date->toDateString() <= $weekAhead;
+                    [$chipKind, $chipText] = $isOverdue ? ['late', __('Overdue')] : ($dueSoon ? ['due', __('Due soon')] : ['ok', __('On track')]);
+                @endphp
+                <a href="{{ route('loans.show', $loan) }}" class="ff-loan">
+                    <div class="ff-loan__top">
+                        <span class="ff-avatar">{{ initials($loan->member->name) }}</span>
+                        <div class="ff-row__main">
+                            <div class="ff-row__title">{{ $loan->member->name }}</div>
+                            <div class="ff-row__sub">{{ $loan->loanType->name }} · {{ formatAmount($loan->effectiveAmount()) }}@if ($loan->disbursed_on) · {{ $loan->disbursed_on->translatedFormat('j M Y') }}@endif</div>
+                        </div>
+                        <span class="ff-chip ff-chip--{{ $chipKind }}">{{ $chipText }}</span>
+                    </div>
+                    <div class="ff-progress ff-progress--navy"><div style="width: {{ $pct }}%"></div></div>
+                    <div class="ff-loan__foot">
+                        <span>{{ __(':percent% repaid', ['percent' => $pct]) }} · {{ __('owes :amount', ['amount' => formatAmount($loan->outstandingBalance())]) }}</span>
+                        @if ($nextInstallment)
+                            <span class="{{ $isOverdue ? 'ff-text-late fw-semibold' : '' }}">
+                                {{ $isOverdue ? __('Late since :date', ['date' => $nextInstallment->due_date->translatedFormat('j M')]) : __('Next :date', ['date' => $nextInstallment->due_date->translatedFormat('j M')]) }}
+                                · {{ formatAmount($nextInstallment->balance()) }}
+                            </span>
+                        @endif
+                    </div>
+                </a>
+            @empty
+                <p class="ff-empty mb-0">{{ __('No active loans.') }}</p>
+            @endforelse
         </div>
+
+        @if ($completedLoans->isNotEmpty())
+            <details class="ff-completed mt-3">
+                <summary>{{ __('Fully repaid loans') }} ({{ $completedLoans->count() }})</summary>
+                @foreach ($completedLoans as $loan)
+                    <a href="{{ route('loans.show', $loan) }}" class="ff-row">
+                        <span class="ff-avatar ff-avatar--ok"><i class="bi bi-check2" aria-hidden="true"></i></span>
+                        <div class="ff-row__main">
+                            <div class="ff-row__title">{{ $loan->member->name }}</div>
+                            <div class="ff-row__sub">{{ $loan->loanType->name }} · {{ formatAmount($loan->effectiveAmount()) }}@if ($loan->disbursed_on) · {{ $loan->disbursed_on->translatedFormat('M Y') }}@endif</div>
+                        </div>
+                        <i class="bi bi-chevron-right ff-list__chev" aria-hidden="true"></i>
+                    </a>
+                @endforeach
+            </details>
+        @endif
     </div>
 </div>
-<div class="col-lg-6 mb-3">
+
+<div class="col-lg-4 mb-3">
     <div class="lo-card d-flex flex-column gap-3">
         <h6 class="fw-bold mb-0">Loan status</h6>
         <div class="row g-2">
@@ -169,120 +196,6 @@
     </div>
 </div>
 
-{{-- Released per month --}}
-<div class="col-12 mb-3">
-    <div class="lo-card">
-        <div class="d-flex justify-content-between align-items-baseline mb-2">
-            <h6 class="fw-bold mb-0">Loans released per month · {{ $o['chart_year'] }}</h6>
-            <span class="small text-body-secondary">TZS millions</span>
-        </div>
-        <div class="lo-bars">
-            @foreach ($o['months'] as $month)
-                <div class="lo-bar-col" title="{{ $month['label'] }}: {{ $fmt($month['amount']) }}">
-                    <span class="small text-body-secondary" style="font-size:11px">{{ $millions($month['amount']) }}</span>
-                    <div class="lo-bar" style="height: {{ $month['height'] }}%"></div>
-                </div>
-            @endforeach
-        </div>
-        <div class="lo-bar-labels">@foreach ($o['months'] as $month)<span>{{ $month['label'] }}</span>@endforeach</div>
-    </div>
-</div>
-
-<div class="col-12">
-    <div class="card">
-        <div class="card-header">
-            <ul class="nav nav-tabs card-header-tabs" role="tablist">
-                @php
-                    $tabColors = [
-                        'active' => 'primary',
-                        'overdue' => 'danger',
-                        'completed' => 'success',
-                    ];
-                @endphp
-                @foreach ($tabs as $key => $label)
-                    <li class="nav-item">
-                        <a class="nav-link d-inline-flex align-items-center {{ $tab === $key ? 'active' : '' }}" href="{{ route('loans.index', array_filter(['tab' => $key, 'member_id' => $memberId, 'loan_type_id' => $loanTypeId, 'year' => $overviewYear])) }}">
-                            {{ $label }}
-                            <span class="tab-count tab-count-{{ $counts[$key] > 0 ? ($tabColors[$key] ?? 'primary') : 'zero' }}">{{ $counts[$key] }}</span>
-                        </a>
-                    </li>
-                @endforeach
-            </ul>
-        </div>
-        <div class="card-body">
-            <form method="GET" class="row g-2 mb-3">
-                <input type="hidden" name="tab" value="{{ $tab }}">
-                @if ($overviewYear)<input type="hidden" name="year" value="{{ $overviewYear }}">@endif
-                <div class="col-auto">
-                    <select name="member_id" class="form-select" onchange="this.form.submit()">
-                        <option value="">All members</option>
-                        @foreach ($members as $member)
-                            <option value="{{ $member->id }}" @selected((string) $memberId === (string) $member->id)>{{ $member->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div class="col-auto">
-                    <select name="loan_type_id" class="form-select" onchange="this.form.submit()">
-                        <option value="">All loan types</option>
-                        @foreach ($loanTypes as $type)
-                            <option value="{{ $type->id }}" @selected((string) $loanTypeId === (string) $type->id)>{{ $type->name }}</option>
-                        @endforeach
-                    </select>
-                </div>
-            </form>
-
-            <div class="table-responsive">
-                <table class="table table-hover mb-0">
-                    <thead>
-                        <tr>
-                            <th>Member</th>
-                            <th>Loan type</th>
-                            <th class="text-end">Amount</th>
-                            <th class="text-end">Duration</th>
-                            <th class="text-end">{{ $tab === 'completed' ? 'Total paid' : 'Total to pay' }}</th>
-                            <th style="min-width: 150px">Repaid</th>
-                            <th class="text-end">Outstanding</th>
-                            <th>Next due</th>
-                            <th>Released</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse ($rows as $loan)
-                            <tr>
-                                <td>{{ $loan->member->name }}</td>
-                                <td>{{ $loan->loanType->name }}</td>
-                                <td class="text-end">{{ formatAmount($loan->effectiveAmount()) }}</td>
-                                <td class="text-end">{{ $loan->effectiveDurationMonths() }} mo</td>
-                                <td class="text-end">{{ $loan->installments->isNotEmpty() ? formatAmount($loan->totalPayable()) : '—' }}</td>
-                                <td>
-                                    @if ($loan->installments->isNotEmpty())
-                                        @php $pct = $overviewService->repaidPercent($loan); @endphp
-                                        <div class="d-flex align-items-center gap-2">
-                                            <div class="progress flex-grow-1" style="height: 6px"><div class="progress-bar" style="width: {{ $pct }}%; background: #2A3A8C"></div></div>
-                                            <span class="small text-body-secondary">{{ $pct }}%</span>
-                                        </div>
-                                    @else
-                                        <span class="text-body-secondary">—</span>
-                                    @endif
-                                </td>
-                                <td class="text-end">{{ formatAmount($loan->outstandingBalance()) }}</td>
-                                @php $next = $overviewService->nextDue($loan); @endphp
-                                <td class="{{ $next['overdue'] ? 'text-danger fw-semibold' : '' }}" style="white-space: nowrap">{{ $next['text'] }}</td>
-                                <td style="white-space: nowrap">{{ $loan->disbursed_on?->format('j M Y') }}</td>
-                                <td class="text-end">
-                                    <a href="{{ route('loans.show', $loan) }}" class="btn btn-outline-primary btn-sm">View</a>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="10" class="text-muted p-3">No loans in this tab.</td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-</div>
 @endsection
 
 @push("page_scripts")

@@ -50,132 +50,119 @@
     </div>
 </div>
 
-<div class="col-md-3 mb-3">
-    <div class="card text-center"><div class="card-body">
-        <div class="text-body-secondary small text-uppercase">Loan</div>
-        <div class="fs-5 fw-bold">TZS {{ formatAmount($loan->effectiveAmount()) }} / {{ $loan->effectiveDurationMonths() }} mo</div>
-    </div></div>
-</div>
-<div class="col-md-3 mb-3">
-    <div class="card text-center"><div class="card-body">
-        <div class="text-body-secondary small text-uppercase">Total to pay</div>
-        <div class="fs-5 fw-bold">TZS {{ formatAmount($loan->totalPayable()) }}</div>
-    </div></div>
-</div>
-<div class="col-md-3 mb-3">
-    <div class="card text-center"><div class="card-body">
-        <div class="text-body-secondary small text-uppercase">Released on</div>
-        <div class="fs-5 fw-bold">{{ $loan->disbursed_on?->format('j M Y') ?? '—' }}</div>
-        @can('Manage Loans')
-            <button type="button" class="btn btn-link btn-sm p-0" data-bs-toggle="modal" data-bs-target="#change-release-date">Correct date</button>
-        @endcan
-    </div></div>
-</div>
-<div class="col-md-3 mb-3">
-    <div class="card text-center"><div class="card-body">
-        <div class="text-body-secondary small text-uppercase">Outstanding</div>
-        <div class="fs-5 fw-bold {{ $loan->outstandingBalance() > 0 ? ($overdue ? 'text-danger' : '') : 'text-success' }}">TZS {{ formatAmount($loan->outstandingBalance()) }}</div>
-    </div></div>
-</div>
+@php
+    $installments = $loan->installments->sortBy('number');
+    $dueDate = $installments->last()?->due_date;
+    $nextInstallment = $installments->first(fn ($i) => $i->balance() > 0);
+    $outstanding = $loan->outstandingBalance();
+@endphp
 
-
-
+{{-- Key figures: 2 per row on phones --}}
 <div class="col-12 mb-3">
-    <div class="card"><div class="card-body d-flex flex-wrap gap-4 small">
-        <div><span class="text-body-secondary">Loan type</span><br><b>{{ $loan->loanType->name }} · {{ \App\Models\LoanType::METHOD_LABELS[$loan->interest_method] ?? $loan->interest_method }} @ {{ (float) $loan->interest_rate }}%</b></div>
-        <div><span class="text-body-secondary">Payment method</span><br><b>{{ $loan->disbursementPaymentMethod?->name ?? '—' }}</b></div>
-    </div></div>
-</div>
-
-<div class="col-12">
-    <div class="card mb-3">
-        <div class="card-header">
-            <ul class="nav nav-tabs card-header-tabs" role="tablist">
-                <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-schedule" type="button">Schedule</button></li>
-                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-penalties" type="button">Penalties</button></li>
-                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-payments" type="button">Payments</button></li>
-                <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-timeline" type="button">Timeline</button></li>
-            </ul>
+    <div class="ld-cards">
+        <div class="ld-card">
+            <div class="ld-card__label">{{ __('Loan') }}</div>
+            <div class="ld-card__value">{{ formatAmount($loan->effectiveAmount()) }}</div>
+            <div class="ld-card__sub">{{ trans_choice(':count month|:count months', $loan->effectiveDurationMonths()) }} · {{ __('Interest :rate%', ['rate' => (float) $loan->interest_rate]) }}</div>
         </div>
-        <div class="card-body p-0">
-            <div class="tab-content">
-                <div class="tab-pane fade show active p-0" id="tab-schedule">
-                    <div class="table-responsive">
-                        <table class="table table-sm table-hover mb-0">
-                            <thead><tr><th>#</th><th>Due date</th><th class="text-end">Principal</th><th class="text-end">Interest</th><th class="text-end">Amount</th><th class="text-end">Paid</th><th class="text-end">Balance</th><th>Status</th></tr></thead>
-                            <tbody>
-                                @forelse ($loan->installments as $installment)
-                                    <tr>
-                                        <td>{{ $installment->number }}</td>
-                                        <td>{{ $installment->due_date->format('j M Y') }}</td>
-                                        <td class="text-end">{{ formatAmount($installment->principal) }}</td>
-                                        <td class="text-end">{{ formatAmount($installment->interest) }}</td>
-                                        <td class="text-end">{{ formatAmount($installment->amount) }}</td>
-                                        <td class="text-end">{{ formatAmount($installment->amount_paid) }}</td>
-                                        <td class="text-end">{{ formatAmount($installment->balance()) }}</td>
-                                        <td>{{ $installment->isFullyPaid() ? 'Paid' : ($installment->amount_paid > 0 ? 'Partly paid' : 'Unpaid') }}</td>
-                                    </tr>
-                                @empty
-                                    <tr><td colspan="8" class="text-muted p-3">No schedule.</td></tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="tab-pane fade p-0" id="tab-penalties">
-                    <div class="table-responsive">
-                        <table class="table table-sm table-hover mb-0">
-                            <thead><tr><th>Charged on</th><th class="text-end">Amount</th><th class="text-end">Paid</th><th class="text-end">Balance</th></tr></thead>
-                            <tbody>
-                                @forelse ($loan->penalties as $penalty)
-                                    <tr>
-                                        <td>{{ $penalty->charged_on->format('j M Y') }}</td>
-                                        <td class="text-end">{{ formatAmount($penalty->amount) }}</td>
-                                        <td class="text-end">{{ formatAmount($penalty->amount_paid) }}</td>
-                                        <td class="text-end">{{ formatAmount($penalty->balance()) }}</td>
-                                    </tr>
-                                @empty
-                                    <tr><td colspan="4" class="text-muted p-3">No penalties charged.</td></tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="tab-pane fade p-0" id="tab-payments">
-                    <div class="table-responsive">
-                        <table class="table table-sm table-hover mb-0">
-                            <thead><tr><th>Paid on</th><th class="text-end">Amount</th><th>Method</th><th>Reference</th><th>Recorded by</th></tr></thead>
-                            <tbody>
-                                @forelse ($loan->payments as $payment)
-                                    <tr>
-                                        <td>{{ $payment->paid_on->format('j M Y') }}</td>
-                                        <td class="text-end">{{ formatAmount($payment->amount) }}</td>
-                                        <td>{{ $payment->paymentMethod?->name }}</td>
-                                        <td>{{ $payment->reference ?: '—' }}</td>
-                                        <td>{{ $payment->recorder?->name }}</td>
-                                    </tr>
-                                @empty
-                                    <tr><td colspan="5" class="text-muted p-3">No repayments recorded yet.</td></tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                <div class="tab-pane fade p-3" id="tab-timeline">
-                    <ul class="list-unstyled mb-0">
-                        @foreach ($loan->statusHistory as $event)
-                            <li class="mb-2">
-                                <strong>{{ $event->created_at->format('j M Y H:i') }}</strong> —
-                                {{ $event->from_status ? ucfirst(str_replace('_', ' ', $event->from_status)).' → ' : '' }}{{ ucfirst(str_replace('_', ' ', $event->to_status)) }}
-                                @if ($event->changedBy) by {{ $event->changedBy->name }} @endif
-                                @if ($event->note) — {{ $event->note }} @endif
-                            </li>
-                        @endforeach
-                    </ul>
-                </div>
-            </div>
+        <div class="ld-card">
+            <div class="ld-card__label">{{ __('Total to pay') }}</div>
+            <div class="ld-card__value">{{ formatAmount($loan->totalPayable()) }}</div>
+        </div>
+        <div class="ld-card">
+            <div class="ld-card__label">{{ __('Released on') }}</div>
+            <div class="ld-card__value">{{ $loan->disbursed_on?->translatedFormat('j M Y') ?? '—' }}</div>
+            @can('Manage Loans')
+                <button type="button" class="btn btn-link btn-sm p-0" data-bs-toggle="modal" data-bs-target="#change-release-date">{{ __('Correct date') }}</button>
+            @endcan
+        </div>
+        <div class="ld-card {{ $overdue ? 'ld-card--late' : '' }}">
+            <div class="ld-card__label">{{ __('Due date') }}</div>
+            <div class="ld-card__value">{{ $dueDate?->translatedFormat('j M Y') ?? '—' }}</div>
+            @if ($nextInstallment && $nextInstallment->due_date->ne($dueDate))
+                <div class="ld-card__sub">{{ __('Next :date', ['date' => $nextInstallment->due_date->translatedFormat('j M')]) }} · {{ formatAmount($nextInstallment->balance()) }}</div>
+            @elseif ($overdue)
+                <div class="ld-card__sub">{{ __('Overdue') }}</div>
+            @endif
+        </div>
+        <div class="ld-card ld-card--wide {{ $outstanding > 0 ? ($overdue ? 'ld-card--late' : '') : 'ld-card--ok' }}">
+            <div class="ld-card__label">{{ __('Outstanding') }}</div>
+            <div class="ld-card__value">TZS {{ formatAmount($outstanding) }}</div>
         </div>
     </div>
+</div>
+
+{{-- Repayment plan --}}
+<div class="col-lg-6 mb-3">
+    <section class="ff-card h-100">
+        <div class="ff-card__head"><h2>{{ __('Repayment plan') }}</h2></div>
+        @forelse ($installments as $installment)
+            @php
+                $balance = $installment->balance();
+                $late = $balance > 0 && $installment->due_date->toDateString() < $today;
+                [$kind, $label] = match (true) {
+                    $installment->isFullyPaid() => ['ok', __('Paid')],
+                    $late => ['late', __('Overdue')],
+                    $installment->amount_paid > 0 => ['due', __(':amount left', ['amount' => formatAmount($balance)])],
+                    default => ['muted', __('Not yet paid')],
+                };
+            @endphp
+            <div class="ff-row">
+                <span class="ff-step ff-step--{{ $kind }}">{{ $installment->number }}</span>
+                <div class="ff-row__main">
+                    <div class="ff-row__title">{{ formatAmount($installment->amount) }}</div>
+                    <div class="ff-row__sub">{{ $installment->due_date->translatedFormat('j M Y') }} · {{ __('principal :p + interest :i', ['p' => formatAmount($installment->principal), 'i' => formatAmount($installment->interest)]) }}</div>
+                </div>
+                <span class="ff-chip ff-chip--{{ $kind }}">{{ $label }}</span>
+            </div>
+        @empty
+            <p class="ff-empty">{{ __('No repayment plan yet.') }}</p>
+        @endforelse
+    </section>
+</div>
+
+<div class="col-lg-6 mb-3 d-flex flex-column gap-3">
+    {{-- Repayments --}}
+    <section class="ff-card">
+        <div class="ff-card__head">
+            <h2>{{ __('Repayments') }}</h2>
+            <span>{{ formatAmount($loan->payments->sum('amount')) }}</span>
+        </div>
+        @forelse ($loan->payments->sortByDesc('paid_on') as $payment)
+            <div class="ff-row ff-row--plain">
+                <div class="ff-row__main">
+                    <div class="ff-row__title">{{ $payment->paid_on->translatedFormat('j M Y') }}</div>
+                    @if ($payment->reference)<div class="ff-row__sub">{{ $payment->reference }}</div>@endif
+                </div>
+                <b class="ff-text-ok">+{{ formatAmount($payment->amount) }}</b>
+            </div>
+        @empty
+            <p class="ff-empty">{{ __('No repayments recorded yet.') }}</p>
+        @endforelse
+    </section>
+
+    {{-- Penalties (only when there are any) --}}
+    @if ($loan->penalties->isNotEmpty())
+        <section class="ff-card">
+            <div class="ff-card__head">
+                <h2>{{ __('Late penalties') }}</h2>
+                <span>{{ formatAmount($loan->penalties->sum('amount')) }}</span>
+            </div>
+            @foreach ($loan->penalties->sortBy('charged_on') as $penalty)
+                <div class="ff-row ff-row--plain">
+                    <div class="ff-row__main">
+                        <div class="ff-row__title">{{ formatAmount($penalty->amount) }}</div>
+                        <div class="ff-row__sub">{{ $penalty->charged_on->translatedFormat('j M Y') }}</div>
+                    </div>
+                    @if ($penalty->balance() > 0.5)
+                        <span class="ff-chip ff-chip--late">{{ __(':amount left', ['amount' => formatAmount($penalty->balance())]) }}</span>
+                    @else
+                        <span class="ff-chip ff-chip--ok">{{ __('Paid') }}</span>
+                    @endif
+                </div>
+            @endforeach
+        </section>
+    @endif
 </div>
 
 @can('Manage Loans')

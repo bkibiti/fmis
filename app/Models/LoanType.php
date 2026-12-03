@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A loan product: its interest method/rate, amount and duration limits, and the penalty %
- * charged per month once a loan's period has ended. Changing a loan type never changes an
+ * charged for each day a payment is late (see LoanLedger). Changing a loan type never changes an
  * existing loan: the rate, method and penalty % are copied onto the loan when it is created.
  * A loan type used by any loan cannot be deleted, only deactivated.
  */
@@ -17,8 +17,22 @@ class LoanType extends Model
 
     public const METHOD_FIXED = 'fixed';
 
+    /** Interest for each month held: due after one month, extending to a second if needed. */
+    public const METHOD_MONTHLY_ROLLOVER = 'monthly_rollover';
+
+    /** Interest once on the principal, everything due in one payment at the end of the term. */
+    public const METHOD_END_OF_TERM = 'end_of_term';
+
     /** @var array<int, string> */
-    public const INTEREST_METHODS = [self::METHOD_MONTHLY_REDUCING, self::METHOD_FIXED];
+    public const INTEREST_METHODS = [self::METHOD_MONTHLY_ROLLOVER, self::METHOD_END_OF_TERM, self::METHOD_MONTHLY_REDUCING, self::METHOD_FIXED];
+
+    /** @var array<string, string> */
+    public const METHOD_LABELS = [
+        self::METHOD_MONTHLY_ROLLOVER => 'Monthly, extends 1 month (interest each month)',
+        self::METHOD_END_OF_TERM => 'Interest once, all paid at the end',
+        self::METHOD_MONTHLY_REDUCING => 'Monthly reducing balance',
+        self::METHOD_FIXED => 'Fixed (once, in installments)',
+    ];
 
     /**
      * Rounding choices for the schedule. Installment: rounded UP to a multiple of this.

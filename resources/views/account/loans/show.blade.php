@@ -29,7 +29,7 @@
 <div class="col-12 d-flex justify-content-between align-items-center mb-3">
     <div>
         <span class="badge {{ $statusBadge }} fs-6">{{ $statusLabel }}</span>
-        <span class="ms-2">{{ $loan->loanType->name }} — {{ $loan->interest_method === 'fixed' ? 'Fixed' : 'Monthly reducing' }} @ {{ formatAmount($loan->interest_rate) }}%</span>
+        <span class="ms-2">{{ $loan->loanType->name }} — {{ \App\Models\LoanType::METHOD_LABELS[$loan->interest_method] ?? $loan->interest_method }} @ {{ (float) $loan->interest_rate }}%</span>
     </div>
 </div>
 
@@ -58,8 +58,8 @@
     </div></div>
 </div>
 
-@if ($loan->purpose)
-    <div class="col-12 mb-3"><div class="card"><div class="card-body"><strong>Purpose:</strong> {{ $loan->purpose }}</div></div></div>
+@if ($note = $loan->repaymentNote())
+    <div class="col-12"><div class="alert alert-info">{{ $note }}</div></div>
 @endif
 
 <div class="col-12">

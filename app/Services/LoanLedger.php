@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Loan;
+use App\Models\LoanInstallment;
 use App\Models\LoanPenalty;
 use App\Models\LoanStatusHistory;
 use App\Models\Payment;
@@ -12,13 +13,27 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Deterministic loan ledger: rebuilds one loan's installments-paid, penalties and status
- * entirely from its schedule and its payments (ordered by paid_on). Running it twice gives
- * the same result (it deletes and recreates every penalty every time). Mirrors
- * ContributionLedger, but never touches member_dues/contributions (rule 6/k).
+ * entirely from its terms and its payments (ordered by paid_on). Running it twice gives the
+ * same result (it deletes and recreates every penalty every time). Mirrors ContributionLedger,
+ * but never touches member_dues/contributions (rule 6/k).
+ *
+ * Penalties, for every loan: the loan's penalty % of the remaining amount for each day a
+ * payment is late, for at most PENALTY_DAYS days after the due date.
+ *
+ * Monthly loans (METHOD_MONTHLY_ROLLOVER) start as one payment of principal + interest due
+ * after a month. Whatever principal is still unpaid after that day moves to a second month with
+ * interest charged again; the first month is penalised only while its interest is unpaid.
  */
 class LoanLedger
 {
+    public const PENALTY_DAYS = 5;
+
     private const TIMEZONE = 'Africa/Dar_es_Salaam';
+
+    /** Order of events falling on the same day: a payment made that day is one day late. */
+    private const EVENT_ORDER = ['extend' => 0, 'interest_penalty' => 1, 'penalty' => 1, 'payment' => 2];
+
+    public function __construct(private readonly LoanCalculator $calculator) {}
 
     public function rebuildAll(): void
     {
@@ -43,61 +58,26 @@ class LoanLedger
                 return;
             }
 
-            $installmentsState = $installments->map(fn ($i) => [
-                'model' => $i,
-                'amount' => (float) $i->amount,
-                'amount_paid' => 0.0,
-            ])->all();
-
+            $installmentsState = $installments->map(fn (LoanInstallment $i) => $this->installmentState($i))->all();
             $penaltiesState = [];
-
-            $today = CarbonImmutable::now(self::TIMEZONE)->startOfDay();
-            $periodEnd = CarbonImmutable::parse($installments->last()->due_date->toDateString(), self::TIMEZONE);
-
-            $events = [];
-
-            // Penalties are charged monthly once the loan's period has fully ended, while a balance
-            // remains (rule 5) -- never during the period itself. They follow the loan's own
-            // monthly cycle: the day after the last due date, then the same day each month after
-            // (last due 10 Mar -> penalties on 11 Mar, 11 Apr, 11 May, ...).
-            for ($k = 0; ; $k++) {
-                $checkpoint = $periodEnd->addMonthsNoOverflow($k)->addDay();
-                if ($checkpoint->toDateString() > $today->toDateString()) {
-                    break;
-                }
-                $events[] = ['order' => 1, 'date' => $checkpoint];
-            }
-
             $payments = $loan->payments()->orderBy('paid_on')->orderBy('id')->get();
-            foreach ($payments as $payment) {
-                $events[] = [
-                    'order' => 0, // a payment on the same date as a checkpoint counts before it fires
-                    'date' => CarbonImmutable::parse($payment->paid_on->toDateString(), self::TIMEZONE),
-                    'payment' => $payment,
-                ];
-            }
 
-            usort($events, function ($a, $b) {
-                if (! $a['date']->eq($b['date'])) {
-                    return $a['date']->lt($b['date']) ? -1 : 1;
-                }
-
-                return $a['order'] <=> $b['order'];
-            });
-
-            foreach ($events as $event) {
-                if (isset($event['payment'])) {
-                    $this->allocatePayment($event['payment'], $penaltiesState, $installmentsState);
-                } else {
-                    $this->chargeMonthlyPenaltyIfOutstanding($loan, $installmentsState, $penaltiesState, $event['date']);
-                }
+            foreach ($this->events($loan, $installments->all(), $payments->all()) as $event) {
+                match ($event['type']) {
+                    'payment' => $this->allocatePayment($event['payment'], $penaltiesState, $installmentsState),
+                    'extend' => $this->extendToSecondMonth($loan, $installmentsState),
+                    'interest_penalty' => $this->chargePenalty($loan, $this->lateInterestBase($installmentsState), $penaltiesState, $event['date']),
+                    'penalty' => $this->chargePenalty($loan, $this->installmentBalance($installmentsState), $penaltiesState, $event['date']),
+                };
             }
 
             foreach ($installmentsState as $state) {
-                $state['model']->update(['amount_paid' => $state['amount_paid']]);
+                $state['model']->amount_paid = $state['amount_paid'];
+                $state['model']->save();
             }
             foreach ($penaltiesState as $state) {
-                $state['model']->update(['amount_paid' => $state['amount_paid']]);
+                $state['model']->amount_paid = $state['amount_paid'];
+                $state['model']->save();
             }
 
             $this->syncCompletionStatus($loan, $this->outstandingFromState($installmentsState, $penaltiesState), $payments->max('paid_on'));
@@ -128,9 +108,153 @@ class LoanLedger
         }
     }
 
+    /**
+     * Back to the loan as released: no penalties, and a monthly loan back to its first month.
+     */
     private function wipe(Loan $loan): void
     {
         LoanPenalty::where('loan_id', $loan->id)->delete();
+
+        if (! $loan->isMonthlyRollover()) {
+            return;
+        }
+
+        LoanInstallment::where('loan_id', $loan->id)->where('number', '>', 1)->delete();
+
+        $first = $loan->installments()->first();
+        if ($first === null) {
+            return;
+        }
+
+        $principal = $loan->effectiveAmount();
+        $interest = $this->calculator->interest($principal, (float) $loan->interest_rate, (int) $loan->interest_rounding);
+
+        $first->principal = $principal;
+        $first->interest = $interest;
+        $first->amount = $principal + $interest;
+        $first->amount_paid = 0;
+        $first->save();
+    }
+
+    /**
+     * Everything that happens to the loan up to today, in order.
+     *
+     * @param  array<int, LoanInstallment>  $installments
+     * @param  array<int, Payment>  $payments
+     * @return array<int, array{type: string, date: CarbonImmutable, payment?: Payment}>
+     */
+    private function events(Loan $loan, array $installments, array $payments): array
+    {
+        $events = [];
+        $lastDue = $this->day(end($installments)->due_date->toDateString());
+
+        if ($loan->isMonthlyRollover()) {
+            // Only the first month exists at this point (see wipe()).
+            $events[] = ['type' => 'extend', 'date' => $lastDue->addDay()];
+            array_push($events, ...$this->penaltyDays('interest_penalty', $lastDue));
+            array_push($events, ...$this->penaltyDays('penalty', $this->secondMonthDueDate($loan)));
+        } else {
+            array_push($events, ...$this->penaltyDays('penalty', $lastDue));
+        }
+
+        $today = CarbonImmutable::now(self::TIMEZONE)->toDateString();
+        $events = array_values(array_filter($events, fn ($event) => $event['date']->toDateString() <= $today));
+
+        foreach ($payments as $payment) {
+            $events[] = ['type' => 'payment', 'date' => $this->day($payment->paid_on->toDateString()), 'payment' => $payment];
+        }
+
+        // usort is stable, so payments on the same day keep their paid_on/id order.
+        usort($events, fn ($a, $b) => [$a['date']->toDateString(), self::EVENT_ORDER[$a['type']]] <=> [$b['date']->toDateString(), self::EVENT_ORDER[$b['type']]]);
+
+        return $events;
+    }
+
+    /**
+     * @return array<int, array{type: string, date: CarbonImmutable}>
+     */
+    private function penaltyDays(string $type, CarbonImmutable $dueDate): array
+    {
+        return array_map(fn (int $day) => ['type' => $type, 'date' => $dueDate->addDays($day)], range(1, self::PENALTY_DAYS));
+    }
+
+    private function day(string $date): CarbonImmutable
+    {
+        return CarbonImmutable::parse($date, self::TIMEZONE);
+    }
+
+    private function secondMonthDueDate(Loan $loan): CarbonImmutable
+    {
+        return $this->day($loan->disbursed_on->toDateString())->addMonthsNoOverflow(2);
+    }
+
+    /**
+     * @return array{model: LoanInstallment, principal: float, interest: float, amount: float, amount_paid: float}
+     */
+    private function installmentState(LoanInstallment $installment): array
+    {
+        return [
+            'model' => $installment,
+            'principal' => (float) $installment->principal,
+            'interest' => (float) $installment->interest,
+            'amount' => (float) $installment->amount,
+            'amount_paid' => 0.0,
+        ];
+    }
+
+    /**
+     * The first month of a monthly loan has passed: principal not yet repaid moves to a second
+     * installment with interest charged on it again. The first installment keeps its interest
+     * plus whatever principal was repaid in time.
+     *
+     * @param  array<int, array>  $installmentsState
+     */
+    private function extendToSecondMonth(Loan $loan, array &$installmentsState): void
+    {
+        $first = $installmentsState[0];
+        $principalPaid = max(0.0, $first['amount_paid'] - $first['interest']);
+        $remaining = $first['principal'] - $principalPaid;
+
+        if ($remaining <= 0) {
+            return;
+        }
+
+        $installmentsState[0]['principal'] = $principalPaid;
+        $installmentsState[0]['amount'] = $first['interest'] + $principalPaid;
+        $first['model']->principal = $principalPaid;
+        $first['model']->amount = $first['interest'] + $principalPaid;
+
+        $interest = $this->calculator->interest($remaining, (float) $loan->interest_rate, (int) $loan->interest_rounding);
+
+        $second = new LoanInstallment;
+        $second->loan_id = $loan->id;
+        $second->number = 2;
+        $second->due_date = $this->secondMonthDueDate($loan)->toDateString();
+        $second->principal = $remaining;
+        $second->interest = $interest;
+        $second->amount = $remaining + $interest;
+        $second->amount_paid = 0;
+        $second->save();
+
+        $installmentsState[] = $this->installmentState($second);
+    }
+
+    /**
+     * What a late first-month interest is penalised on: everything still owed from the first
+     * month, including the principal that moved to the second month (but not that month's new
+     * interest). Nothing once the first month's interest is paid.
+     *
+     * @param  array<int, array>  $installmentsState
+     */
+    private function lateInterestBase(array $installmentsState): float
+    {
+        $first = $installmentsState[0];
+
+        if ($first['amount_paid'] >= $first['interest']) {
+            return 0.0;
+        }
+
+        return $first['amount'] - $first['amount_paid'] + ($installmentsState[1]['principal'] ?? 0.0);
     }
 
     /**
@@ -182,32 +306,25 @@ class LoanLedger
     }
 
     /**
-     * The penalty base is the unpaid principal + interest only -- unpaid penalties are
-     * excluded (rule 5), so penalties never compound on top of each other.
+     * One day's penalty. The base is unpaid principal + interest only -- unpaid penalties are
+     * excluded, so penalties never compound on top of each other.
      *
-     * @param  array<int, array>  $installmentsState
      * @param  array<int, array>  $penaltiesState
      */
-    private function chargeMonthlyPenaltyIfOutstanding(Loan $loan, array &$installmentsState, array &$penaltiesState, CarbonImmutable $chargeDate): void
+    private function chargePenalty(Loan $loan, float $base, array &$penaltiesState, CarbonImmutable $chargeDate): void
     {
-        $outstanding = $this->installmentBalance($installmentsState);
-
-        if ($outstanding <= 0) {
-            return;
-        }
-
-        $penaltyAmount = (float) round($outstanding * (float) $loan->penalty_percent / 100);
+        $penaltyAmount = (float) round($base * (float) $loan->penalty_percent / 100);
 
         if ($penaltyAmount <= 0) {
             return;
         }
 
-        $penalty = LoanPenalty::create([
-            'loan_id' => $loan->id,
-            'charged_on' => $chargeDate->toDateString(),
-            'amount' => $penaltyAmount,
-            'amount_paid' => 0,
-        ]);
+        $penalty = new LoanPenalty;
+        $penalty->loan_id = $loan->id;
+        $penalty->charged_on = $chargeDate->toDateString();
+        $penalty->amount = $penaltyAmount;
+        $penalty->amount_paid = 0;
+        $penalty->save();
 
         $penaltiesState[] = ['model' => $penalty, 'amount' => $penaltyAmount, 'amount_paid' => 0.0];
     }

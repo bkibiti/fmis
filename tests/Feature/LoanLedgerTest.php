@@ -69,7 +69,7 @@ class LoanLedgerTest extends TestCase
     }
 
     /**
-     * A 2-installment, 0% interest, 10%/month-penalty loan released 2026-01-10:
+     * A 2-installment, 0% interest, 10%-a-day-penalty loan released 2026-01-10:
      * TZS 50,000 due on 2026-02-10 and 2026-03-10 (period ends 2026-03-10).
      */
     private function disbursedLoan(): Loan
@@ -122,21 +122,18 @@ class LoanLedgerTest extends TestCase
         $this->assertCount(0, $loan->penalties()->get());
     }
 
-    public function test_i_a_monthly_penalty_is_charged_each_month_after_the_period_ends_until_paid(): void
+    public function test_i_a_penalty_is_charged_each_day_for_five_days_after_the_period_ends(): void
     {
         $loan = $this->disbursedLoan();
 
-        Carbon::setTestNow('2026-04-20'); // period ended 2026-03-10: penalties on 2026-03-11 and 2026-04-11
+        Carbon::setTestNow('2026-04-20'); // period ended 2026-03-10
         $this->loanLedger->rebuildForLoan($loan);
 
         $penalties = $loan->penalties()->orderBy('charged_on')->get();
 
-        $this->assertCount(2, $penalties);
-        $this->assertSame('2026-03-11', $penalties[0]->charged_on->toDateString());
-        $this->assertEquals(10000, $penalties[0]->amount); // 10% of the unpaid 100,000 installment balance
-        $this->assertSame('2026-04-11', $penalties[1]->charged_on->toDateString());
-        // The base excludes the unpaid 2026-03-11 penalty itself (rule 5), so it stays 10,000, not 11,000.
-        $this->assertEquals(10000, $penalties[1]->amount);
+        $this->assertSame(['2026-03-11', '2026-03-12', '2026-03-13', '2026-03-14', '2026-03-15'], $penalties->map(fn ($p) => $p->charged_on->toDateString())->all());
+        // 10% of the unpaid 100,000 each day: unpaid penalties are never part of the base.
+        $this->assertEquals([10000, 10000, 10000, 10000, 10000], $penalties->map(fn ($p) => (float) $p->amount)->all());
     }
 
     public function test_j_a_repayment_clears_penalties_oldest_first_before_any_installment(): void
@@ -164,8 +161,8 @@ class LoanLedgerTest extends TestCase
         Carbon::setTestNow('2026-04-20');
         $this->loanLedger->rebuildForLoan($loan);
 
-        // Clears both penalties (20,000) and all of installment 1 (50,000), 10,000 into installment 2.
-        $this->repay($loan, 80000, '2026-04-25');
+        // Clears the five penalties (50,000) and all of installment 1 (50,000), 10,000 into installment 2.
+        $this->repay($loan, 110000, '2026-04-25');
 
         $installments = $loan->installments()->orderBy('number')->get();
         $this->assertEquals(50000, $installments[0]->amount_paid);

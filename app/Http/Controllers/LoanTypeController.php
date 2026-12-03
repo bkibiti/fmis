@@ -9,6 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class LoanTypeController extends Controller
@@ -128,6 +129,12 @@ class LoanTypeController extends Controller
         $data['interest_rounding'] = (int) $data['interest_rounding'];
 
         $data['is_active'] = $request->boolean('is_active');
+
+        $method = $locked ? $loanType->interest_method : $data['interest_method'];
+
+        if ($method === LoanType::METHOD_MONTHLY_ROLLOVER && ((int) $data['min_duration_months'] !== 1 || (int) $data['max_duration_months'] !== 1)) {
+            throw ValidationException::withMessages(['max_duration_months' => 'A monthly loan is for 1 month and extends by itself, so set both durations to 1.']);
+        }
 
         if ($locked) {
             $data['interest_method'] = $loanType->interest_method;

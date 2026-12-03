@@ -89,7 +89,6 @@ class LoanWorkflowTest extends TestCase
             'duration_months' => 6,
             'disbursed_on' => '2026-01-15',
             'payment_method_id' => PaymentMethod::first()->id,
-            'reference' => 'MK-123',
             ...$overrides,
         ];
     }
@@ -118,7 +117,6 @@ class LoanWorkflowTest extends TestCase
         $this->assertSame(Loan::STATUS_DISBURSED, $loan->status);
         $this->assertSame('2026-01-15', $loan->disbursed_on->toDateString());
         $this->assertSame($admin->id, (int) $loan->disbursed_by);
-        $this->assertSame('MK-123', $loan->disbursement_reference);
         $this->assertSame('2026-01-15', $loan->statusHistory->first()->created_at->toDateString());
     }
 
@@ -155,7 +153,7 @@ class LoanWorkflowTest extends TestCase
     {
         $loan = $this->recordedLoan('2026-01-10', 1);
 
-        $this->assertSame(['2026-02-11', '2026-03-11'], $loan->penalties->map(fn ($p) => $p->charged_on->toDateString())->all());
+        $this->assertSame(['2026-02-11', '2026-02-12', '2026-02-13', '2026-02-14', '2026-02-15'], $loan->penalties->map(fn ($p) => $p->charged_on->toDateString())->all());
     }
 
     public function test_g_the_preview_dates_installments_from_the_release_date(): void

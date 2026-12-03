@@ -62,18 +62,6 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Reference</label>
-                        <input type="text" name="reference" class="form-control" maxlength="150" value="{{ old('reference') }}">
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label">Purpose</label>
-                        <textarea name="purpose" class="form-control" rows="2" maxlength="1000">{{ old('purpose') }}</textarea>
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label">Notes</label>
-                        <textarea name="notes" class="form-control" rows="2" maxlength="1000">{{ old('notes') }}</textarea>
-                    </div>
                 </div>
 
                 <hr>
@@ -145,12 +133,21 @@
                         $('.schedule-preview').html(data.installments.length
                             ? '<h6>Repayment schedule</h6>' + renderSchedule(data.installments)
                                 + '<div class="small text-muted">Total interest: TZS ' + formatTzs(data.total_interest) + '. Total payable: TZS ' + formatTzs(data.total_payable) + '.</div>'
+                                + (data.note ? '<div class="small text-muted">' + data.note + '</div>' : '')
                             : '');
                     })
                     .fail(function () {
                         $('.schedule-preview').html('<div class="text-danger small">Could not load the preview.</div>');
                     });
             }
+
+            // A loan type with a single allowed duration fills it in.
+            $('.f-loan-type').on('change', function () {
+                var $selected = $(this).find('option:selected');
+                if ($selected.val() && String($selected.data('min-months')) === String($selected.data('max-months'))) {
+                    $('.f-months').val($selected.data('min-months'));
+                }
+            });
 
             $(document).on('change input', '.f-member, .f-loan-type, .f-amount, .f-months, .f-released-on', updatePreview);
             updatePreview();

@@ -11,7 +11,7 @@
 
 @section("content")
 @php
-    $methodLabel = fn ($method) => $method === 'fixed' ? 'Fixed (once, on principal)' : 'Monthly reducing';
+    $methodLabel = fn ($method) => \App\Models\LoanType::METHOD_LABELS[$method] ?? $method;
 @endphp
 
 <div class="col-sm-12">
@@ -37,7 +37,7 @@
                             <th class="text-end">Rate</th>
                             <th class="text-end">Amount range</th>
                             <th class="text-end">Duration</th>
-                            <th class="text-end">Penalty %/mo</th>
+                            <th class="text-end">Penalty %/day</th>
                             <th>Status</th>
                             <th></th>
                         </tr>

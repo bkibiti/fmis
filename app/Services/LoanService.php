@@ -30,7 +30,7 @@ class LoanService
      * Records a loan as released on the given date (today or earlier) and creates its repayment
      * schedule.
      */
-    public function record(Member $member, LoanType $loanType, float $amount, int $months, string $releasedOn, int $paymentMethodId, User $actingUser, ?string $purpose = null, ?string $reference = null, ?string $notes = null): Loan
+    public function record(Member $member, LoanType $loanType, float $amount, int $months, string $releasedOn, int $paymentMethodId, User $actingUser): Loan
     {
         $this->guardAgainstSelfDealing($member->id, $actingUser, 'record');
 
@@ -50,13 +50,12 @@ class LoanService
             ]);
         }
 
-        return DB::transaction(function () use ($member, $loanType, $amount, $months, $releaseDate, $paymentMethodId, $actingUser, $purpose, $reference, $notes) {
+        return DB::transaction(function () use ($member, $loanType, $amount, $months, $releaseDate, $paymentMethodId, $actingUser) {
             $loan = new Loan;
             $loan->member_id = $member->id;
             $loan->loan_type_id = $loanType->id;
             $loan->requested_amount = $amount;
             $loan->requested_duration_months = $months;
-            $loan->purpose = $purpose;
             $loan->interest_method = $loanType->interest_method;
             $loan->interest_rate = $loanType->interest_rate;
             $loan->penalty_percent = $loanType->penalty_percent;
@@ -67,8 +66,6 @@ class LoanService
             $loan->disbursed_at = now();
             $loan->disbursed_on = $releaseDate->toDateString();
             $loan->disbursement_payment_method_id = $paymentMethodId;
-            $loan->disbursement_reference = $reference;
-            $loan->disbursement_notes = $notes;
             $loan->save();
 
             $this->createSchedule($loan, $releaseDate);
@@ -96,7 +93,11 @@ class LoanService
             $old = $loan->disbursed_on?->format('j M Y');
 
             foreach ($loan->installments()->orderBy('number')->get() as $installment) {
-                $installment->due_date = $date->addMonthsNoOverflow((int) $installment->number)->toDateString();
+                $months = $loan->interest_method === LoanType::METHOD_END_OF_TERM
+                    ? $loan->effectiveDurationMonths()
+                    : (int) $installment->number;
+
+                $installment->due_date = $date->addMonthsNoOverflow($months)->toDateString();
                 $installment->save();
             }
 

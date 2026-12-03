@@ -97,9 +97,6 @@ class LoanController extends Controller
             'duration_months' => 'required|integer|min:1',
             'disbursed_on' => 'required|date|before_or_equal:today',
             'payment_method_id' => 'required|exists:payment_methods,id',
-            'purpose' => 'nullable|string|max:1000',
-            'reference' => 'nullable|string|max:150',
-            'notes' => 'nullable|string|max:1000',
         ]);
 
         $loan = $service->record(
@@ -110,9 +107,6 @@ class LoanController extends Controller
             $data['disbursed_on'],
             (int) $data['payment_method_id'],
             $request->user(),
-            $data['purpose'] ?? null,
-            $data['reference'] ?? null,
-            $data['notes'] ?? null,
         );
 
         session()->flash('alert-success', 'Loan recorded.');
@@ -163,6 +157,9 @@ class LoanController extends Controller
             'within_limits' => $withinLimits,
             'has_active_loan' => $eligibility->hasActiveLoan($member),
             'installments' => $this->serializeInstallments($rows),
+            'note' => $loanType->interest_method === LoanType::METHOD_MONTHLY_ROLLOVER
+                ? 'If the principal is not repaid by the due date, it moves to a second month with '.(float) $loanType->interest_rate.'% interest again.'
+                : null,
             'total_interest' => array_sum(array_column($rows, 'interest')),
             'total_payable' => array_sum(array_column($rows, 'amount')),
         ]);

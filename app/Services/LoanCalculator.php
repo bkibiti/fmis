@@ -13,33 +13,58 @@ use Carbon\CarbonImmutable;
 class LoanCalculator
 {
     /**
-     * @return array<int, array{number: int, due_date: CarbonImmutable, principal: float, interest: float, amount: float}>
-     */
-    /**
+     * Monthly (rollover) and end-of-term loans are a single payment: the whole principal plus
+     * the rate once. A monthly loan is always one month here; LoanLedger adds its second month.
+     *
      * $installmentRounding: the installment is rounded UP to a multiple of this (1 = whole TZS,
      * 1000 = next 1,000, as in the MASI Excel sheet). $interestRounding: each month's interest is
      * rounded to the NEAREST multiple of this (1 = whole TZS, 100 = nearest 100). All installments
      * are equal, as in the MASI Excel sheet, so rounding can make total principal slightly exceed
      * the loan (e.g. 3,500,000 at 3% over 4 months: 4 x 942,000, principal 3,501,700).
+     *
+     * @return array<int, array{number: int, due_date: CarbonImmutable, principal: float, interest: float, amount: float}>
      */
     public function installments(float $principal, float $ratePercent, int $months, string $method, CarbonImmutable $disbursedOn, int $installmentRounding = 1, int $interestRounding = 1): array
     {
-        $dueDates = $this->dueDates($disbursedOn, $months);
+        return match ($method) {
+            LoanType::METHOD_MONTHLY_ROLLOVER => $this->singlePayment($principal, $ratePercent, 1, $disbursedOn, $interestRounding),
+            LoanType::METHOD_END_OF_TERM => $this->singlePayment($principal, $ratePercent, $months, $disbursedOn, $interestRounding),
+            LoanType::METHOD_FIXED => $this->fixedInstallments($principal, $ratePercent, $months, $this->dueDates($disbursedOn, $months), $installmentRounding, $interestRounding),
+            default => $this->reducingInstallments($principal, $ratePercent, $months, $this->dueDates($disbursedOn, $months), $installmentRounding, $interestRounding),
+        };
+    }
 
-        return $method === LoanType::METHOD_FIXED
-            ? $this->fixedInstallments($principal, $ratePercent, $months, $dueDates, $installmentRounding, $interestRounding)
-            : $this->reducingInstallments($principal, $ratePercent, $months, $dueDates, $installmentRounding, $interestRounding);
+    /** One charge of the rate on an amount. */
+    public function interest(float $principal, float $ratePercent, int $interestRounding = 1): float
+    {
+        return $this->roundTo($principal * $ratePercent / 100, $interestRounding);
     }
 
     public function totalInterest(float $principal, float $ratePercent, int $months, string $method, int $installmentRounding = 1, int $interestRounding = 1): float
     {
-        if ($method === LoanType::METHOD_FIXED) {
-            return $this->roundTo($principal * $ratePercent / 100, $interestRounding);
+        if ($method !== LoanType::METHOD_MONTHLY_REDUCING) {
+            return $this->interest($principal, $ratePercent, $interestRounding);
         }
 
         $rows = $this->reducingInstallments($principal, $ratePercent, $months, $this->dueDates(CarbonImmutable::now(), $months), $installmentRounding, $interestRounding);
 
         return array_sum(array_column($rows, 'interest'));
+    }
+
+    /**
+     * @return array<int, array{number: int, due_date: CarbonImmutable, principal: float, interest: float, amount: float}>
+     */
+    private function singlePayment(float $principal, float $ratePercent, int $months, CarbonImmutable $disbursedOn, int $interestRounding): array
+    {
+        $interest = $this->interest($principal, $ratePercent, $interestRounding);
+
+        return [[
+            'number' => 1,
+            'due_date' => $disbursedOn->startOfDay()->addMonthsNoOverflow($months),
+            'principal' => $principal,
+            'interest' => $interest,
+            'amount' => $principal + $interest,
+        ]];
     }
 
     /** Round to the nearest multiple of $step (whole TZS when $step <= 1). */

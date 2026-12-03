@@ -82,13 +82,14 @@
 
 <div class="col-12 mb-3">
     <div class="card"><div class="card-body d-flex flex-wrap gap-4 small">
-        <div><span class="text-body-secondary">Loan type</span><br><b>{{ $loan->loanType->name }} · {{ $loan->interest_method === 'fixed' ? 'Fixed' : 'Monthly reducing' }} @ {{ formatAmount($loan->interest_rate) }}%</b></div>
+        <div><span class="text-body-secondary">Loan type</span><br><b>{{ $loan->loanType->name }} · {{ \App\Models\LoanType::METHOD_LABELS[$loan->interest_method] ?? $loan->interest_method }} @ {{ (float) $loan->interest_rate }}%</b></div>
         <div><span class="text-body-secondary">Payment method</span><br><b>{{ $loan->disbursementPaymentMethod?->name ?? '—' }}</b></div>
-        <div><span class="text-body-secondary">Reference</span><br><b>{{ $loan->disbursement_reference ?: '—' }}</b></div>
-        @if ($loan->purpose)<div><span class="text-body-secondary">Purpose</span><br><b>{{ $loan->purpose }}</b></div>@endif
-        @if ($loan->disbursement_notes)<div><span class="text-body-secondary">Notes</span><br><b>{{ $loan->disbursement_notes }}</b></div>@endif
     </div></div>
 </div>
+
+@if ($note = $loan->repaymentNote())
+    <div class="col-12"><div class="alert alert-info">{{ $note }}</div></div>
+@endif
 
 <div class="col-12">
     <div class="card mb-3">

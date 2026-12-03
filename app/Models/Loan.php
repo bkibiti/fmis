@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\LoanLedger;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -90,6 +91,33 @@ class Loan extends Model
     public function isActive(): bool
     {
         return in_array($this->status, self::ACTIVE_STATUSES, true);
+    }
+
+    public function isMonthlyRollover(): bool
+    {
+        return $this->interest_method === LoanType::METHOD_MONTHLY_ROLLOVER;
+    }
+
+    /**
+     * Plain-language reminder of how a running monthly loan is repaid; null for other loans.
+     */
+    public function repaymentNote(): ?string
+    {
+        $first = $this->installments->first();
+
+        if (! $this->isMonthlyRollover() || $this->status !== self::STATUS_DISBURSED || $first === null) {
+            return null;
+        }
+
+        $penalty = (float) $this->penalty_percent.'% a day, for up to '.LoanLedger::PENALTY_DAYS.' days';
+        $second = $this->installments->get(1);
+
+        if ($second === null) {
+            return 'Interest of TZS '.formatAmount($first->interest).' is due on '.$first->due_date->format('j M Y')
+                .'. Principal not repaid by then moves to a second month with interest charged again. Late interest is penalised at '.$penalty.'.';
+        }
+
+        return 'In its second month: everything still owed is due on '.$second->due_date->format('j M Y').'. It cannot be extended again; a late balance is penalised at '.$penalty.'.';
     }
 
     public function effectiveAmount(): float

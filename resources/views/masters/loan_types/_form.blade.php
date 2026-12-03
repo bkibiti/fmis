@@ -30,8 +30,9 @@
                     <div class="col-md-6">
                         <label class="form-label">Interest method <span class="text-danger">*</span></label>
                         <select name="interest_method" class="form-select f-method" required>
-                            <option value="monthly_reducing" @selected(old('interest_method', 'monthly_reducing') === 'monthly_reducing')>Monthly reducing balance</option>
-                            <option value="fixed" @selected(old('interest_method') === 'fixed')>Fixed (once, on principal)</option>
+                            @foreach (\App\Models\LoanType::METHOD_LABELS as $value => $label)
+                                <option value="{{ $value }}" @selected(old('interest_method', 'monthly_rollover') === $value)>{{ $label }}</option>
+                            @endforeach
                         </select>
                     </div>
                     <div class="col-md-6">
@@ -55,7 +56,7 @@
                         <input type="number" name="max_duration_months" class="form-control f-max-months" min="1" step="1" required value="{{ old('max_duration_months') }}">
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Penalty % per month (after the loan period ends) <span class="text-danger">*</span></label>
+                        <label class="form-label">Penalty % per day late (first {{ \App\Services\LoanLedger::PENALTY_DAYS }} days after a due date) <span class="text-danger">*</span></label>
                         <input type="number" name="penalty_percent" class="form-control f-penalty" min="0" max="100" step="0.01" required value="{{ old('penalty_percent') }}">
                     </div>
                     <div class="col-md-6"></div>
@@ -68,7 +69,7 @@
                         </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Round monthly interest <span class="text-danger">*</span></label>
+                        <label class="form-label">Round interest <span class="text-danger">*</span></label>
                         <select name="interest_rounding" class="form-select f-interest-rounding" required>
                             @foreach (\App\Models\LoanType::INTEREST_ROUNDING_OPTIONS as $value => $label)
                                 <option value="{{ $value }}" @selected((int) old('interest_rounding', 100) === $value)>{{ $label }}</option>
@@ -76,7 +77,7 @@
                         </select>
                     </div>
                     <div class="col-12 small text-muted">
-                        All installments are equal. Because of rounding, the last one can be slightly more than what is left, so the member may repay a little extra principal (as in the group's Excel sheet).
+                        Installment rounding applies to loans repaid in installments: all are equal, so the last one can be slightly more than what is left.
                         Rounding changes apply to loans recorded after you save.
                     </div>
                     <div class="col-12">
@@ -118,9 +119,11 @@
                 }).done(function (data) {
                     var first = data.installments[0];
                     var last = data.installments[data.installments.length - 1];
-                    var html = '<strong>' + data.installments.length + ' installments</strong>, first TZS '
-                        + first.amount.toLocaleString('en-US') + ', last TZS ' + last.amount.toLocaleString('en-US')
-                        + '. Total interest TZS ' + data.total_interest.toLocaleString('en-US')
+                    var schedule = data.installments.length === 1
+                        ? '<strong>One payment</strong> of TZS ' + first.amount.toLocaleString('en-US')
+                        : '<strong>' + data.installments.length + ' installments</strong>, first TZS '
+                            + first.amount.toLocaleString('en-US') + ', last TZS ' + last.amount.toLocaleString('en-US');
+                    var html = schedule + '. Total interest TZS ' + data.total_interest.toLocaleString('en-US')
                         + ', total payable TZS ' + data.total_payable.toLocaleString('en-US') + '.';
                     $preview.html(html);
                 }).fail(function () {
@@ -149,7 +152,7 @@
                 $modal.find('.modal-title').text(b.data('title'));
                 $form.find('.f-name').val(b.data('name') ?? '');
                 $form.find('.f-description').val(b.data('description') ?? '');
-                $form.find('.f-method').val(b.data('methodValue') ?? 'monthly_reducing');
+                $form.find('.f-method').val(b.data('methodValue') ?? 'monthly_rollover');
                 $form.find('.f-rate').val(b.data('rate') ?? '');
                 $form.find('.f-min-amount').val(b.data('minAmount') ?? '');
                 $form.find('.f-max-amount').val(b.data('maxAmount') ?? '');

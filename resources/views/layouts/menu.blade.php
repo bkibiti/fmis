@@ -135,6 +135,51 @@
     </li>
 @endcan
 
+@can('View SMS')
+    <li class="nav-item {{ request()->routeIs('sms.*') ? 'menu-open' : '' }}">
+        <a href="#" class="nav-link {{ request()->routeIs('sms.*') ? 'active' : '' }}">
+            <i class="nav-icon bi bi-chat-dots"></i>
+            <p>{{ __('SMS') }} <i class="nav-arrow bi bi-chevron-right"></i></p>
+        </a>
+        <ul class="nav nav-treeview">
+            <li class="nav-item">
+                <a href="{{ route('sms.index') }}" class="nav-link {{ request()->routeIs('sms.index') ? 'active' : '' }}">
+                    <i class="nav-icon bi bi-circle"></i>
+                    <p>{{ __('Overview') }}</p>
+                </a>
+            </li>
+            @can('Send SMS')
+                <li class="nav-item">
+                    <a href="{{ route('sms.send') }}" class="nav-link {{ request()->routeIs('sms.send*') ? 'active' : '' }}">
+                        <i class="nav-icon bi bi-circle"></i>
+                        <p>{{ __('Send message') }}</p>
+                    </a>
+                </li>
+            @endcan
+            <li class="nav-item">
+                <a href="{{ route('sms.log') }}" class="nav-link {{ request()->routeIs('sms.log') ? 'active' : '' }}">
+                    <i class="nav-icon bi bi-circle"></i>
+                    <p>{{ __('Message log') }}</p>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ route('sms.templates') }}" class="nav-link {{ request()->routeIs('sms.templates*') ? 'active' : '' }}">
+                    <i class="nav-icon bi bi-circle"></i>
+                    <p>{{ __('Automatic reminders') }}</p>
+                </a>
+            </li>
+            @can('Send SMS')
+                <li class="nav-item">
+                    <a href="{{ route('sms.test.form') }}" class="nav-link {{ request()->routeIs('sms.test*') ? 'active' : '' }}">
+                        <i class="nav-icon bi bi-circle"></i>
+                        <p>{{ __('Test SMS') }}</p>
+                    </a>
+                </li>
+            @endcan
+        </ul>
+    </li>
+@endcan
+
 @canany(['View User Management', 'View Users', 'Manage Users', 'View Roles', 'Manage Roles'])
     <li class="nav-item {{ $usersActive ? 'menu-open' : '' }}">
         <a href="#" class="nav-link {{ $usersActive ? 'active' : '' }}">

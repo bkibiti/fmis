@@ -27,6 +27,9 @@
             ['other-income.index', 'bi-piggy-bank', 'Other income', ['View Other Income']],
             ['reports.index', 'bi-file-earmark-bar-graph', 'Reports', ['View Reports']],
         ],
+        'Messages' => [
+            ['sms.index', 'bi-chat-dots', 'SMS', ['View SMS']],
+        ],
         'Setup' => [
             ['contribution-settings.index', 'bi-sliders', 'Contribution settings', ['View Contribution Settings']],
             ['loan-types.index', 'bi-bank', 'Loan types', ['View Loan Types']],

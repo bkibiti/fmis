@@ -23,6 +23,9 @@ use App\Http\Controllers\PaymentTypeController;
 use App\Http\Controllers\ReminderController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SmsController;
+use App\Http\Controllers\SmsSendController;
+use App\Http\Controllers\SmsTemplateController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsurePasswordIsNotExpired;
 use App\Http\Middleware\EnsureUserIsLinkedToMember;
@@ -137,6 +140,18 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
 
     // reminder routes
     Route::resource('reminders', ReminderController::class)->middleware('can:View Reminders');
+
+    // SMS
+    Route::get('/sms', [SmsController::class, 'index'])->name('sms.index')->middleware('can:View SMS');
+    Route::get('/sms/log', [SmsController::class, 'log'])->name('sms.log')->middleware('can:View SMS');
+    Route::get('/sms/send', [SmsSendController::class, 'create'])->name('sms.send')->middleware('can:Send SMS');
+    Route::post('/sms/send', [SmsSendController::class, 'store'])->name('sms.send.store')->middleware('can:Send SMS');
+    Route::get('/sms/test', [SmsController::class, 'testForm'])->name('sms.test.form')->middleware('can:Send SMS');
+    Route::post('/sms/test', [SmsController::class, 'sendTest'])->name('sms.test')->middleware('can:Send SMS');
+    Route::get('/sms/templates', [SmsTemplateController::class, 'index'])->name('sms.templates')->middleware('can:View SMS');
+    Route::put('/sms/templates/{key}', [SmsTemplateController::class, 'update'])->name('sms.templates.update')->middleware('can:Send SMS');
+    Route::put('/sms/reminders/settings', [SmsTemplateController::class, 'settings'])->name('sms.reminders.settings')->middleware('can:Send SMS');
+    Route::post('/sms/reminders/run', [SmsTemplateController::class, 'run'])->name('sms.reminders.run')->middleware('can:Send SMS');
 
     // Configurations Routes
     Route::get('/configurations', [ConfigurationsController::class, 'index'])->name('configurations.index')->middleware('can:View Settings');

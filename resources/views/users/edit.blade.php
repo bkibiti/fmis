@@ -36,7 +36,7 @@
 
 
                         <div class="row mb-3">
-                            <label for="email1" class="col-md-4 col-form-label text-md-end">{{ __('E-Mail') }} </label>
+                            <label for="email1" class="col-md-4 col-form-label text-md-end">{{ __('E-Mail') }} <small class="text-body-secondary">({{ __('optional') }})</small></label>
 
                             <div class="col-md-8">
                                 <input id="email1" type="email" class="form-control" name="email1" value="{{ old('email1') }}" >

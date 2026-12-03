@@ -27,7 +27,7 @@ class UserController extends Controller
             'name' => 'required|string|max:50',
             'position' => 'nullable|string|max:50',
             'role' => 'required',
-            'email' => 'string|email|max:255',
+            'email' => 'nullable|string|email|max:255',
             'username' => 'required|string|max:20|unique:users',
             'password' => 'required|string|min:6|confirmed',
         ]);

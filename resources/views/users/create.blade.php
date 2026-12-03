@@ -37,7 +37,7 @@
                         </div>
                
                         <div class="row mb-3">
-                            <label for="email" class="col-md-4 col-form-label text-md-end">{{ __('E-Mail') }} </label>
+                            <label for="email" class="col-md-4 col-form-label text-md-end">{{ __('E-Mail') }} <small class="text-body-secondary">({{ __('optional') }})</small></label>
 
                             <div class="col-md-8">
                                 <input id="email" type="email" class="form-control{{ $errors->has('email') ? ' is-invalid' : '' }}" name="email" value="{{ old('email') }}" >

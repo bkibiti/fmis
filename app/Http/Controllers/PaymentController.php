@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ShareService;
 use App\Models\Loan;
 use App\Models\Member;
 use App\Models\Payment;
@@ -23,6 +24,10 @@ class PaymentController extends Controller
     {
         $from = $request->query('from_date');
         $to = $request->query('to_date');
+
+        // Opened without any filter: only the latest payments. Filtering shows all that match.
+        $isDefaultView = ! $request->hasAny(['from_date', 'to_date', 'member_id', 'payment_method_id', 'payment_type_id']);
+        $latestLimit = 20;
         $memberId = $request->query('member_id');
         $paymentMethodId = $request->query('payment_method_id');
         $paymentTypeId = $request->query('payment_type_id');
@@ -36,6 +41,7 @@ class PaymentController extends Controller
             ->when($paymentTypeId, fn ($q) => $q->where('payment_type_id', $paymentTypeId))
             ->latest('paid_on')
             ->latest('id')
+            ->when($isDefaultView, fn ($q) => $q->limit($latestLimit))
             ->get();
 
         $members = Member::orderBy('name')->get();
@@ -43,7 +49,7 @@ class PaymentController extends Controller
         $paymentTypes = PaymentType::orderBy('name')->get();
 
         return view('contributions.payments.index', compact(
-            'payments', 'members', 'paymentMethods', 'paymentTypes', 'from', 'to', 'memberId', 'paymentMethodId', 'paymentTypeId'
+            'payments', 'members', 'paymentMethods', 'paymentTypes', 'from', 'to', 'memberId', 'paymentMethodId', 'paymentTypeId', 'isDefaultView', 'latestLimit'
         ));
     }
 
@@ -80,7 +86,8 @@ class PaymentController extends Controller
         }
 
         if (! $paymentType->isLedgerRelevant()) {
-            return response()->json(['ledger_role' => $paymentType->ledger_role, 'arrears' => [], 'allocation' => [], 'credit_after' => null, 'loans' => []]);
+            return response()->json(['ledger_role' => $paymentType->ledger_role, 'arrears' => [], 'allocation' => [], 'credit_after' => null, 'loans' => [],
+                'share_price' => $paymentType->isShares() ? app(ShareService::class)->price() : null]);
         }
 
         $preview = $paymentType->isPenalty()
@@ -90,13 +97,45 @@ class PaymentController extends Controller
         return response()->json([...$preview, 'ledger_role' => $paymentType->ledger_role, 'loans' => []]);
     }
 
+    /**
+     * "Record payment" page: a phone-friendly form (big buttons, member search, Today/Yesterday),
+     * like "Record expense". Saves through store() with pos=1.
+     */
+    public function create(Request $request): View
+    {
+        $tz = 'Africa/Dar_es_Salaam';
+        $members = Member::orderBy('name')->get(['id', 'name', 'phone']);
+        $types = PaymentType::where('is_active', true)->orderBy('name')->get();
+        $methods = PaymentMethod::where('is_active', true)->orderBy('name')->get();
+        $defaultMethodId = $methods->first(fn ($m) => preg_replace('/[^a-z]/', '', strtolower($m->name)) === 'mkoba')?->id;
+        $defaultTypeId = $types->firstWhere('ledger_role', PaymentType::ROLE_MONTHLY_FEE)?->id;
+
+        $today = now($tz)->toDateString();
+        $todayPayments = Payment::query()
+            ->where('recorded_by', $request->user()->id)
+            ->where('created_at', '>=', now($tz)->startOfDay()->setTimezone(config('app.timezone')));
+
+        return view('contributions.payments.create', [
+            'members' => $members,
+            'types' => $types,
+            'methods' => $methods,
+            'defaultMethodId' => $defaultMethodId,
+            'defaultTypeId' => $defaultTypeId,
+            'todayDate' => $today,
+            'todayCount' => (clone $todayPayments)->count(),
+            'todayTotal' => (float) (clone $todayPayments)->sum('amount'),
+            'lastPayment' => session('last_payment'),
+        ]);
+    }
+
     public function store(Request $request, ContributionLedger $ledger, LoanLedger $loanLedger, PenaltyPaymentSplitter $splitter): RedirectResponse
     {
         $data = $this->validated($request);
         $split = null;
+        $saved = null;
 
-        DB::transaction(function () use ($data, $ledger, $loanLedger, $splitter, &$split) {
-            $payment = Payment::create([
+        DB::transaction(function () use ($data, $ledger, $loanLedger, $splitter, &$split, &$saved) {
+            $payment = $saved = Payment::create([
                 ...$data,
                 'recorded_by' => auth()->id(),
             ]);
@@ -115,6 +154,22 @@ class PaymentController extends Controller
         session()->flash('alert-success', $split
             ? 'Payment recorded. TZS '.number_format($split['fine']).' went to unpaid fines first and TZS '.number_format($split['fee']).' to the monthly fee.'
             : 'Payment recorded.');
+
+        // From the "Record payment" page: back to it, showing what was just saved.
+        if ($request->boolean('pos')) {
+            $saved->load(['member', 'paymentType', 'paymentMethod']);
+
+            return redirect()->route('contributions.payments.create')->with('last_payment', [
+                'member' => $saved->member?->name,
+                'type' => $saved->paymentType?->name,
+                'method' => $saved->paymentMethod?->name,
+                'amount' => (float) $saved->amount,
+                'shares' => $saved->shares,
+                'paid_on' => $saved->paid_on->toDateString(),
+                'reference' => $saved->reference,
+                'split' => $split,
+            ]);
+        }
 
         // Return to the page the payment was recorded from (member profile, loan page or the
         // payments list), not always the payments list.
@@ -175,6 +230,23 @@ class PaymentController extends Controller
 
         $paymentType = PaymentType::findOrFail($data['payment_type_id']);
         $data['loan_id'] = null;
+        $data['shares'] = null;
+
+        // Shares are bought whole: the amount must be a multiple of the share price. The number
+        // bought is stored on the payment, so a later price change never alters it.
+        if ($paymentType->isShares()) {
+            $price = app(ShareService::class)->price();
+            $amount = (float) $data['amount'];
+            $shares = (int) floor($amount / $price + 0.000001);
+
+            if ($shares < 1 || abs($shares * $price - $amount) > 0.01) {
+                throw ValidationException::withMessages([
+                    'amount' => 'Shares cost TZS '.number_format($price).' each, so the amount must be a multiple of '.number_format($price).' (e.g. '.number_format($price * 5).' for 5 shares).',
+                ]);
+            }
+
+            $data['shares'] = $shares;
+        }
 
         if ($paymentType->isLoan()) {
             abort_if(! $request->user()->can('Record Loan Repayments'), 403);

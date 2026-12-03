@@ -48,6 +48,7 @@ class GroupStatusService
 
         return [
             'money' => $this->money($released, $loanFigures),
+            'year_money' => $this->yearMoney($year),
             'profit' => $this->profit($loanFigures),
             'contributions' => $this->contributions($year, $today),
             'loans' => $this->loans($loans, $released, $loanFigures, $year, $today),
@@ -123,6 +124,7 @@ class GroupStatusService
 
         $fees = (float) ($byRole[PaymentType::ROLE_MONTHLY_FEE] ?? 0);
         $fines = (float) ($byRole[PaymentType::ROLE_PENALTY] ?? 0);
+        $shares = (float) ($byRole[PaymentType::ROLE_SHARES] ?? 0);
         $interest = $loanFigures['interest_received'];
         $loanPenalties = $loanFigures['penalties_received'];
 
@@ -132,7 +134,7 @@ class GroupStatusService
         // Anything not explained by the lines above is loan income: mostly the extra principal from
         // rounding installments up (members repay slightly more than they borrowed), plus any loan
         // overpayment. It is shown as part of the Loan interest line.
-        $other = round($fund - ($fees + $fines + $interest + $loanPenalties + $otherPayments->sum('total') + $otherIncome - $expenses), 2);
+        $other = round($fund - ($fees + $fines + $shares + $interest + $loanPenalties + $otherPayments->sum('total') + $otherIncome - $expenses), 2);
         $interest += $other;
         $other = 0.0;
 
@@ -143,6 +145,7 @@ class GroupStatusService
             'outside_loans' => $released->where('status', Loan::STATUS_DISBURSED)->count(),
             'fees' => $fees,
             'fines' => $fines,
+            'shares' => $shares,
             'interest' => $interest,
             'loan_penalties' => $loanPenalties,
             'other_payments' => $otherPayments,
@@ -150,6 +153,55 @@ class GroupStatusService
             'other_income' => $otherIncome,
             'expenses' => $expenses,
             'cash_percent' => $fund > 0 ? (int) round(max(0, $cash) / $fund * 100) : 0,
+        ];
+    }
+
+    /**
+     * Money in and out during one year only (not since the beginning): payments by type paid that
+     * year, the year's loan profit, other income and expenses, and the year's net.
+     *
+     * @return array<string, mixed>
+     */
+    private function yearMoney(int $year): array
+    {
+        $byRole = Payment::query()
+            ->join('payment_types', 'payment_types.id', '=', 'payments.payment_type_id')
+            ->whereNull('payments.deleted_at')
+            ->whereYear('payments.paid_on', $year)
+            ->selectRaw('payment_types.ledger_role as role, SUM(payments.amount) as total')
+            ->groupBy('payment_types.ledger_role')
+            ->pluck('total', 'role')
+            ->map(fn ($v) => (float) $v);
+
+        $otherPayments = Payment::query()
+            ->join('payment_types', 'payment_types.id', '=', 'payments.payment_type_id')
+            ->whereNull('payments.deleted_at')
+            ->whereYear('payments.paid_on', $year)
+            ->where('payment_types.ledger_role', PaymentType::ROLE_NONE)
+            ->selectRaw('payment_types.name as name, SUM(payments.amount) as total')
+            ->groupBy('payment_types.id', 'payment_types.name')
+            ->orderBy('payment_types.name')
+            ->toBase()
+            ->get()
+            ->map(fn ($row) => ['name' => $row->name, 'total' => (float) $row->total]);
+
+        $fees = (float) ($byRole[PaymentType::ROLE_MONTHLY_FEE] ?? 0);
+        $fines = (float) ($byRole[PaymentType::ROLE_PENALTY] ?? 0);
+        $shares = (float) ($byRole[PaymentType::ROLE_SHARES] ?? 0);
+        // Interest paid on installments due this year + loan penalties charged this year (as for shares).
+        $loanProfit = app(ShareService::class)->profitPool($year);
+        $otherIncome = (float) OtherIncome::query()->whereYear('received_on', $year)->sum('amount');
+        $expenses = (float) Expense::query()->whereYear('created_at', $year)->sum('amount');
+
+        return [
+            'fees' => $fees,
+            'fines' => $fines,
+            'shares' => $shares,
+            'other_payments' => $otherPayments,
+            'loan_profit' => $loanProfit,
+            'other_income' => $otherIncome,
+            'expenses' => $expenses,
+            'net' => $fees + $fines + $shares + (float) $otherPayments->sum('total') + $loanProfit + $otherIncome - $expenses,
         ];
     }
 
@@ -217,13 +269,26 @@ class GroupStatusService
         $memberIds = Member::query()->pluck('id');
         $inArrears = 0;
         $arrearsTotal = 0.0;
+        $owing = [];
         foreach ($memberIds as $id) {
             $owed = (float) ($feeArrears[$id] ?? 0) + (float) ($penaltyArrears[$id] ?? 0) + (float) ($fineArrears[$id] ?? 0);
             if ($owed > 0.5) {
                 $inArrears++;
                 $arrearsTotal += $owed;
+                $owing[$id] = $owed;
             }
         }
+
+        // The members who owe the most, for the phone home screen's "Needs attention" list.
+        arsort($owing);
+        $topOwing = array_slice($owing, 0, 5, true);
+        $names = Member::query()->whereIn('id', array_keys($topOwing))->pluck('name', 'id');
+        $arrearsMembers = collect($topOwing)->map(fn ($owed, $id) => [
+            'id' => $id,
+            'member' => $names[$id] ?? 'Member',
+            'owed' => $owed,
+            'fees' => (float) ($feeArrears[$id] ?? 0),
+        ])->values();
 
         $rows = MemberDue::query()->whereYear('period', $year)
             ->selectRaw('period, SUM(amount) as expected, SUM(amount_paid) as collected')
@@ -253,6 +318,7 @@ class GroupStatusService
             'up_to_date' => $memberIds->count() - $inArrears,
             'in_arrears' => $inArrears,
             'arrears_total' => $arrearsTotal,
+            'arrears_members' => $arrearsMembers,
             'months' => $months,
             'current_label' => $isCurrentYear ? $today->format('F') : null,
             'current_collected' => (float) ($current->collected ?? 0),

@@ -10,10 +10,6 @@
 @endsection
 
 @section("content")
-@php
-    $logo = $settings['logo'] ?? null;
-    $logoUrl = $logo && file_exists(public_path('logo/'.$logo)) ? asset('logo/'.$logo) : null;
-@endphp
 
 <div class="col-lg-8">
     <div class="card">
@@ -21,7 +17,7 @@
             <h3 class="card-title">Group settings</h3>
         </div>
 
-        <form action="{{ route('configurations.update') }}" method="POST" enctype="multipart/form-data">
+        <form action="{{ route('configurations.update') }}" method="POST">
             @csrf
             <div class="card-body">
                 <div class="row mb-3">
@@ -33,36 +29,29 @@
                 </div>
 
                 <div class="row mb-3">
-                    <label class="col-md-4 col-form-label text-md-end">Registration number</label>
+                    <label class="col-md-4 col-form-label text-md-end">Share price (TZS) <span class="text-danger">*</span></label>
                     <div class="col-md-8">
-                        <input type="text" name="registration_number" class="form-control" maxlength="100"
-                            value="{{ old('registration_number', $settings['registration_number'] ?? '') }}">
+                        <input type="number" name="share_price" class="form-control" min="1" step="1" required
+                            value="{{ old('share_price', $settings['share_price'] ?? 1000) }}">
+                        <div class="form-text">Price of one share (hisa). Changing it only affects shares bought from now on.</div>
                     </div>
                 </div>
 
                 <div class="row mb-3">
-                    <label class="col-md-4 col-form-label text-md-end">Slogan</label>
+                    <label class="col-md-4 col-form-label text-md-end">Loan profit shared to members</label>
                     <div class="col-md-8">
-                        <textarea name="slogan" class="form-control" rows="2" maxlength="255">{{ old('slogan', $settings['slogan'] ?? '') }}</textarea>
-                    </div>
-                </div>
-
-                <div class="row mb-3">
-                    <label class="col-md-4 col-form-label text-md-end">Logo</label>
-                    <div class="col-md-8">
-                        @if ($logoUrl)
-                            <div class="d-flex align-items-center gap-3 mb-2">
-                                <img src="{{ $logoUrl }}" alt="Logo" style="max-width: 100px; max-height: 100px;">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="remove_logo" value="1" id="remove_logo">
-                                    <label class="form-check-label" for="remove_logo">Remove logo</label>
-                                </div>
+                        @foreach ($profitRates as $rateYear => $ratePercent)
+                            <div class="input-group mb-2" style="max-width: 280px">
+                                <span class="input-group-text" style="min-width: 70px">{{ $rateYear }}</span>
+                                <input type="number" name="share_profit[{{ $rateYear }}]" class="form-control" min="0" max="100" step="0.01" required
+                                    value="{{ old('share_profit.'.$rateYear, rtrim(rtrim(number_format($ratePercent, 2, '.', ''), '0'), '.')) }}">
+                                <span class="input-group-text">%</span>
                             </div>
-                        @endif
-                        <input type="file" name="logo" class="form-control" accept="image/png,image/jpeg,image/webp">
-                        <div class="form-text">PNG, JPG or WEBP, up to 2 MB.{{ $logoUrl ? ' Choosing a file replaces the current logo.' : '' }}</div>
+                        @endforeach
+                        <div class="form-text">Per year: the percentage of that year's loan profit shared out to members by their shares. The rest stays with the group.</div>
                     </div>
                 </div>
+
             </div>
 
             <div class="card-footer text-end">

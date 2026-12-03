@@ -17,14 +17,18 @@
             <h3 class="card-title">Payments</h3>
             <div class="card-tools">
                 @can('Record Payments')
-                    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#record-payment">
-                        <i class="bi bi-plus-lg"></i> Record payment
-                    </button>
+                    <a href="{{ route('contributions.payments.create') }}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-plus-lg"></i> {{ __('Record payment') }}
+                    </a>
                 @endcan
             </div>
         </div>
         <div class="card-body">
-            <form method="GET" class="row g-2 mb-3">
+            {{-- Filters: desktop only (phones show the latest payments) --}}
+            @if ($isDefaultView)
+                <p class="small text-body-secondary mb-2">{{ __('Showing the latest :count payments.', ['count' => $latestLimit]) }}<span class="d-none d-lg-inline"> {{ __('Use the filter to see more.') }}</span></p>
+            @endif
+            <form method="GET" class="row g-2 mb-3 d-none d-lg-flex">
                 <div class="col-md-2">
                     <input type="date" name="from_date" class="form-control" value="{{ $from }}" placeholder="From">
                 </div>
@@ -123,5 +127,20 @@
     @include('partials.notification')
     <script>
         document.title = document.title.concat(" | Payments");
+
+        // Arrived from "Record payment" on the dashboard (?record=1): open the form straight away.
+        window.addEventListener('load', function () {
+            var params = new URLSearchParams(window.location.search);
+            if (! params.has('record')) {
+                return;
+            }
+            params.delete('record');
+            var query = params.toString();
+            window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : ''));
+            var opener = document.querySelector('[data-bs-target="#record-payment"]');
+            if (opener) {
+                opener.click();
+            }
+        });
     </script>
 @endpush

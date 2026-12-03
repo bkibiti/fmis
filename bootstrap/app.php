@@ -14,6 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Was App\Http\Middleware\Authenticate and RedirectIfAuthenticated.
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo('/home');
+
+        // Language per request (switcher choice, else Swahili for members, English for staff)
+        $middleware->web(append: [\App\Http\Middleware\SetLocale::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

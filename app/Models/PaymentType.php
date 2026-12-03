@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *   - penalty: pays outstanding contribution penalties only, oldest first.
  *   - loan: replayed into LoanLedger against the member's loan, never the contribution ledger.
  *   - none: recorded only, touches no ledger.
+ *   - shares: buys shares (hisa); counted by ShareService, touches no ledger.
  *
  * The seeded "Monthly Fee" and "Fines / Penalties" types are system types: their name
  * can change, but they cannot be deleted and their ledger_role cannot change. A type
@@ -26,8 +27,10 @@ class PaymentType extends Model
 
     public const ROLE_NONE = 'none';
 
+    public const ROLE_SHARES = 'shares';
+
     /** @var array<int, string> */
-    public const LEDGER_ROLES = [self::ROLE_MONTHLY_FEE, self::ROLE_PENALTY, self::ROLE_LOAN, self::ROLE_NONE];
+    public const LEDGER_ROLES = [self::ROLE_MONTHLY_FEE, self::ROLE_PENALTY, self::ROLE_LOAN, self::ROLE_NONE, self::ROLE_SHARES];
 
     protected $table = 'payment_types';
 
@@ -59,6 +62,11 @@ class PaymentType extends Model
     public function isPenalty(): bool
     {
         return $this->ledger_role === self::ROLE_PENALTY;
+    }
+
+    public function isShares(): bool
+    {
+        return $this->ledger_role === self::ROLE_SHARES;
     }
 
     public function isLoan(): bool

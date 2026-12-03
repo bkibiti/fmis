@@ -87,10 +87,6 @@
     </div></div>
 </div>
 
-@if ($note = $loan->repaymentNote())
-    <div class="col-12"><div class="alert alert-info">{{ $note }}</div></div>
-@endif
-
 <div class="col-12">
     <div class="card mb-3">
         <div class="card-header">

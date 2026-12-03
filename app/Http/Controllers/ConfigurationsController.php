@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Setting;
+use App\Models\ShareProfitRate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
 use Illuminate\View\View;
 
 class ConfigurationsController extends Controller
@@ -13,40 +13,43 @@ class ConfigurationsController extends Controller
     /**
      * The only settings Wadau uses.
      */
-    public const KEYS = ['group_name', 'registration_number', 'slogan', 'logo'];
+    public const KEYS = ['group_name', 'share_price'];
 
     public function index(): View
     {
         $settings = Setting::whereIn('name', self::KEYS)->pluck('value', 'name');
 
-        return view('configurations.index', compact('settings'));
+        // Share of loan profit given to members, per year: every year already set plus the
+        // current and next year, so next year's rate can be set in advance.
+        $currentYear = (int) now('Africa/Dar_es_Salaam')->year;
+        $years = ShareProfitRate::query()->pluck('year')
+            ->merge([$currentYear, $currentYear + 1])
+            ->unique()->sortDesc()->values();
+        $profitRates = $years->mapWithKeys(fn ($year) => [$year => ShareProfitRate::forYear($year)]);
+
+        return view('configurations.index', compact('settings', 'profitRates'));
     }
 
     public function update(Request $request): RedirectResponse
     {
         $data = $request->validate([
             'group_name' => 'required|string|max:150',
-            'registration_number' => 'nullable|string|max:100',
-            'slogan' => 'nullable|string|max:255',
-            'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
-            'remove_logo' => 'nullable|boolean',
+            'share_price' => 'required|integer|min:1',
+            'share_profit' => 'nullable|array',
+            'share_profit.*' => 'required|numeric|min:0|max:100',
         ]);
 
-        foreach (['group_name', 'registration_number', 'slogan'] as $key) {
+        foreach (['group_name', 'share_price'] as $key) {
             $this->save($key, $data[$key] ?? null);
         }
 
-        $currentLogo = Setting::where('name', 'logo')->value('value');
-
-        if ($request->hasFile('logo')) {
-            $this->deleteLogo($currentLogo);
-            $file = $request->file('logo');
-            $name = 'logo-'.time().'.'.$file->extension();
-            $file->move(public_path('logo'), $name);
-            $this->save('logo', $name);
-        } elseif ($request->boolean('remove_logo')) {
-            $this->deleteLogo($currentLogo);
-            $this->save('logo', null);
+        foreach ($data['share_profit'] ?? [] as $year => $percent) {
+            if ((int) $year >= 2000 && (int) $year <= 2100) {
+                ShareProfitRate::updateOrCreate(
+                    ['year' => (int) $year],
+                    ['percent' => (float) $percent, 'updated_by' => auth()->id()],
+                );
+            }
         }
 
         session()->flash('alert-success', 'Settings saved successfully!');
@@ -60,12 +63,5 @@ class ConfigurationsController extends Controller
             'value' => $value,
             'updated_by' => auth()->id(),
         ]);
-    }
-
-    private function deleteLogo(?string $file): void
-    {
-        if ($file) {
-            File::delete(public_path('logo/'.basename($file)));
-        }
     }
 }

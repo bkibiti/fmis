@@ -32,12 +32,15 @@ class MyStatementController extends Controller
         $summary = $summaries->build($member, $data['payments'], $data['statement']);
         $loans = $member->loans()->with(['loanType', 'installments', 'penalties'])->get();
 
+        $upcoming = $this->upcoming($member, $summary);
+
         return view('account.statement', [
             ...$data,
             'years' => $member->statementYears(),
             'summary' => $summary,
             'status' => $this->status($summary),
-            'upcoming' => $this->upcoming($member, $summary),
+            'upcoming' => $upcoming,
+            'owing' => $this->owing($member, $summary, $upcoming),
             'rules' => $this->rules($summary),
             'loans' => $loans,
             'contributedThisYear' => (float) $data['payments']
@@ -122,6 +125,59 @@ class MyStatementController extends Controller
         }
 
         return ['label' => 'Up to date', 'tone' => 'success', 'message' => implode(' ', $parts)];
+    }
+
+    /**
+     * "Still to pay" on the phone statement: every unpaid item on its own line (each past-due
+     * fee, penalty and fine, overdue loan money), then what falls due in the next two months.
+     *
+     * @return array<int, array{label: string, label_args: array, when: ?\Carbon\CarbonInterface, amount: float, overdue: bool}>
+     */
+    private function owing(Member $member, array $summary, array $upcoming): array
+    {
+        $today = CarbonImmutable::now()->toDateString();
+        $items = [];
+
+        $dues = $member->dues()->with('penalties')->orderBy('period')->get();
+        foreach ($dues as $due) {
+            /** @var MemberDue $due */
+            if ($due->due_date->toDateString() < $today && $due->balance() > 0.5) {
+                $items[] = ['label' => ':month monthly fee', 'label_args' => ['month' => $due->period->translatedFormat('F Y')], 'when' => null, 'amount' => $due->balance(), 'overdue' => true];
+            }
+            foreach ($due->penalties as $penalty) {
+                if ($penalty->balance() > 0.5) {
+                    $items[] = ['label' => 'Late penalty (:month)', 'label_args' => ['month' => $due->period->translatedFormat('M Y')], 'when' => null, 'amount' => $penalty->balance(), 'overdue' => true];
+                }
+            }
+        }
+
+        foreach ($member->fines()->with('fineType')->get() as $fine) {
+            if ($fine->balance() > 0.5) {
+                $items[] = ['label' => ':name', 'label_args' => ['name' => $fine->fineType?->name ?? 'Fine'], 'when' => null, 'amount' => $fine->balance(), 'overdue' => true];
+            }
+        }
+
+        $loanOverdue = (float) ($summary['due']['loan_overdue'] ?? 0);
+        if ($loanOverdue > 0.5) {
+            $items[] = ['label' => 'Loan (overdue)', 'label_args' => [], 'when' => null, 'amount' => $loanOverdue, 'overdue' => true];
+        }
+
+        // Not yet due: this month's and next months' fees and loan installments.
+        foreach ($upcoming as $item) {
+            if ($item['overdue']) {
+                continue;
+            }
+            $isLoan = str_starts_with($item['label'], 'Loan installment');
+            $items[] = [
+                'label' => $isLoan ? 'Loan installment' : ':month monthly fee',
+                'label_args' => $isLoan ? [] : ['month' => CarbonImmutable::parse($item['sort'])->translatedFormat('F')],
+                'when' => CarbonImmutable::parse($item['sort']),
+                'amount' => $item['amount'],
+                'overdue' => false,
+            ];
+        }
+
+        return $items;
     }
 
     /**

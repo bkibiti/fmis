@@ -10,6 +10,8 @@
     // of what the including page also has in scope (e.g. the payments list's filter dropdowns).
     $activeMethods = \App\Models\PaymentMethod::where('is_active', true)->orderBy('name')->get();
     $activeTypes = \App\Models\PaymentType::where('is_active', true)->orderBy('name')->get();
+    // New payments start on M-Koba, the group's usual way of paying.
+    $defaultMethodId = $activeMethods->first(fn ($m) => preg_replace('/[^a-z]/', '', strtolower($m->name)) === 'mkoba')?->id;
 @endphp
 <div class="modal fade" id="{{ $modalId }}" tabindex="-1">
     <div class="modal-dialog modal-lg modal-fullscreen-sm-down">
@@ -59,7 +61,7 @@
                         <select name="payment_method_id" class="form-select payment-method-id" required>
                             <option value="">Select method</option>
                             @foreach ($activeMethods as $method)
-                                <option value="{{ $method->id }}">{{ $method->name }}</option>
+                                <option value="{{ $method->id }}" @selected($mode === 'create' && $method->id === $defaultMethodId)>{{ $method->name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -134,6 +136,18 @@
 
                     $form.find('.payment-loan-field').addClass('d-none');
                     $form.find('.payment-loan-id').prop('required', false).val('');
+
+                    if (data.ledger_role === 'shares') {
+                        var price = Number(data.share_price) || 0;
+                        var amount = Number($form.find('[name=amount]').val()) || 0;
+                        var count = price > 0 ? Math.floor(amount / price + 0.000001) : 0;
+                        if (count >= 1 && Math.abs(count * price - amount) < 0.01) {
+                            $container.html('<span class="text-success">Buys <b>' + count.toLocaleString() + '</b> share(s) at TZS ' + price.toLocaleString() + ' each.</span>');
+                        } else {
+                            $container.html('<span class="text-danger">Shares cost TZS ' + price.toLocaleString() + ' each: enter a multiple of ' + price.toLocaleString() + '.</span>');
+                        }
+                        return;
+                    }
 
                     if (data.ledger_role === 'none') {
                         $container.html('<span class="text-muted">This payment type is recorded only; it does not affect the contribution ledger.</span>');

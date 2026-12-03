@@ -22,6 +22,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/abg-theme.css') }}?v={{ filemtime(public_path('css/abg-theme.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/ff-mobile.css') }}?v={{ filemtime(public_path('css/ff-mobile.css')) }}">
 
     <link rel="stylesheet" href="{{ asset('assets/plugins/daterangepicker-master/css/daterangepicker.css') }}">
     <link rel="stylesheet" href="{{ asset('assets/plugins/intl-tel-input/css/intlTelInput.css') }}">
@@ -64,12 +65,17 @@
     </script>
 </head>
 
-<body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+<body class="layout-fixed sidebar-expand-lg bg-body-tertiary @yield('body_class')">
     <div class="app-wrapper">
 
         <nav class="app-header navbar navbar-expand bg-body">
             <div class="container-fluid">
-                <ul class="navbar-nav">
+                {{-- Phones: logo + name instead of the sidebar toggle (navigation is the bottom tab bar) --}}
+                <a href="{{ route('home') }}" class="ff-mobile-brand d-lg-none">
+                    <img src="{{ asset('images/ff-mark.png') }}" alt="" width="30" height="30">
+                    <span>{{ $businessName }}</span>
+                </a>
+                <ul class="navbar-nav d-none d-lg-flex">
                     <li class="nav-item">
                         <a class="nav-link" data-lte-toggle="sidebar" href="#" role="button" aria-label="Toggle sidebar">
                             <i class="bi bi-list"></i>
@@ -78,22 +84,41 @@
                 </ul>
 
                 <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
+                    <li class="nav-item d-none d-lg-block">
                         <a class="nav-link" href="#" data-lte-toggle="fullscreen" aria-label="Toggle fullscreen">
                             <i data-lte-icon="maximize" class="bi bi-arrows-fullscreen"></i>
                             <i data-lte-icon="minimize" class="bi bi-fullscreen-exit" style="display: none"></i>
                         </a>
                     </li>
 
+                    {{-- Language switcher --}}
                     <li class="nav-item dropdown">
-                        <a class="nav-link" data-bs-toggle="dropdown" href="#" aria-label="Notifications">
+                        <a class="nav-link ff-lang" data-bs-toggle="dropdown" href="#" aria-label="{{ __('Language') }}">
+                            <i class="bi bi-translate" aria-hidden="true"></i>
+                            <span>{{ strtoupper(app()->getLocale()) }}</span>
+                        </a>
+                        <div class="dropdown-menu dropdown-menu-end">
+                            @foreach (\App\Http\Middleware\SetLocale::LOCALES as $code => $name)
+                                <form method="POST" action="{{ route('locale.switch', $code) }}">
+                                    @csrf
+                                    <button type="submit" class="dropdown-item d-flex justify-content-between align-items-center gap-3 {{ app()->getLocale() === $code ? 'active' : '' }}">
+                                        {{ $name }}
+                                        @if (app()->getLocale() === $code)<i class="bi bi-check2" aria-hidden="true"></i>@endif
+                                    </button>
+                                </form>
+                            @endforeach
+                        </div>
+                    </li>
+
+                    <li class="nav-item dropdown">
+                        <a class="nav-link" data-bs-toggle="dropdown" href="#" aria-label="{{ __('Notifications') }}">
                             <i class="bi bi-bell-fill"></i>
                             @if (notifications() > 0)
                                 <span class="navbar-badge badge text-bg-warning">{{ notifications() }}</span>
                             @endif
                         </a>
                         <div class="dropdown-menu dropdown-menu-lg dropdown-menu-end">
-                            <span class="dropdown-item dropdown-header">{{ notifications() }} Notifications</span>
+                            <span class="dropdown-item dropdown-header">{{ notifications() }} {{ __('Notifications') }}</span>
                             @can('View Reminders')
                                 @foreach (getReminders() as $reminder)
                                     <div class="dropdown-divider"></div>
@@ -127,16 +152,16 @@
                             </li>
                             <li class="user-body d-none" id="install-app-item">
                                 <button type="button" class="btn btn-primary w-100" id="install-app-button">
-                                    <i class="bi bi-download"></i> Install app
+                                    <i class="bi bi-download"></i> {{ __('Install app') }}
                                 </button>
                             </li>
                             <li class="user-footer">
                                 <a href="{{ route('change-pass-form') }}" class="btn btn-outline-secondary">
-                                    <i class="bi bi-key"></i> Change Password
+                                    <i class="bi bi-key"></i> {{ __('Change password') }}
                                 </a>
                                 <a href="{{ route('logout') }}" class="btn btn-outline-secondary float-end"
                                     onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
-                                    <i class="bi bi-box-arrow-right"></i> Logout
+                                    <i class="bi bi-box-arrow-right"></i> {{ __('Log out') }}
                                 </a>
                             </li>
                         </ul>
@@ -192,9 +217,11 @@
             </div>
         </main>
 
-        <footer class="app-footer">
+        <footer class="app-footer d-none d-lg-block">
             <strong>&copy; {{ date('Y') }} {{ $businessName }}.</strong>
         </footer>
+
+        @include('partials.mobile_tabbar')
     </div>
 
     <script>
@@ -215,6 +242,8 @@
         (function () {
             const item = document.getElementById('install-app-item');
             const button = document.getElementById('install-app-button');
+            // The same action on the phone "More" page, when that page is open.
+            const moreButton = document.getElementById('more-install-app');
             const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
             let installPrompt = null;
 
@@ -225,9 +254,10 @@
                 event.preventDefault();
                 installPrompt = event;
                 item.classList.remove('d-none');
+                moreButton?.classList.remove('d-none');
             });
 
-            button.addEventListener('click', async function () {
+            async function install() {
                 if (! installPrompt) {
                     return;
                 }
@@ -235,11 +265,16 @@
                 await installPrompt.userChoice;
                 installPrompt = null;
                 item.classList.add('d-none');
-            });
+                moreButton?.classList.add('d-none');
+            }
+
+            button.addEventListener('click', install);
+            moreButton?.addEventListener('click', install);
 
             window.addEventListener('appinstalled', function () {
                 installPrompt = null;
                 item.classList.add('d-none');
+                moreButton?.classList.add('d-none');
             });
         })();
     </script>

@@ -74,6 +74,21 @@ function groupLogoWhiteUrl(): string
 }
 
 /**
+ * True for a member's own login with no staff permissions: they get the simpler
+ * 4-tab phone layout (Home, Statement, My loans, Profile).
+ */
+function isMemberOnlyUser(): bool
+{
+    $user = auth()->user();
+
+    if (! $user || ! $user->member) {
+        return false;
+    }
+
+    return ! $user->canAny(['View Members', 'View Contributions', 'Record Payments', 'View Loans', 'Manage Loans']);
+}
+
+/**
  * Number shown on the bell icon: currently the due/overdue reminders.
  */
 function notifications()

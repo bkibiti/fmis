@@ -14,13 +14,14 @@ class Payment extends Model
 
     protected $table = 'payments';
 
-    protected $fillable = ['member_id', 'payment_method_id', 'payment_type_id', 'loan_id', 'amount', 'paid_on', 'reference', 'notes', 'recorded_by'];
+    protected $fillable = ['member_id', 'payment_method_id', 'payment_type_id', 'loan_id', 'amount', 'shares', 'paid_on', 'reference', 'notes', 'recorded_by'];
 
     protected function casts(): array
     {
         return [
             'paid_on' => 'date',
             'amount' => 'decimal:2',
+            'shares' => 'integer',
         ];
     }
 

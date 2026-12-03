@@ -26,6 +26,7 @@
                         <select name="ledger_role" class="form-select type-role" required>
                             <option value="monthly_fee" @selected(old('ledger_role') === 'monthly_fee')>Monthly fee (feeds the contribution ledger)</option>
                             <option value="penalty" @selected(old('ledger_role') === 'penalty')>Penalty (pays outstanding penalties)</option>
+                            <option value="shares" @selected(old('ledger_role') === 'shares')>Shares (buys shares, hisa)</option>
                             <option value="none" @selected(old('ledger_role', 'none') === 'none')>None (recorded only, e.g. loan repayment)</option>
                         </select>
                     </div>

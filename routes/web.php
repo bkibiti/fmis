@@ -38,6 +38,8 @@ Auth::routes(['register' => false]);
 Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function () {
 
     Route::get('/home', [HomeController::class, 'index'])->name('home');
+    Route::get('/more', [HomeController::class, 'more'])->name('more');
+    Route::post('/language/{locale}', [\App\Http\Controllers\LocaleController::class, 'switch'])->name('locale.switch');
 
     // Forced password change (temporary passwords from member-login creation/reset)
     Route::get('account/force-password', [AccountController::class, 'forcePasswordForm'])->name('account.force-password');
@@ -117,9 +119,12 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
     Route::delete('loans/{loan}', [LoanController::class, 'destroy'])->name('loans.destroy')->middleware('can:Manage Loans');
 
     // Contributions: register + payments
+    Route::get('shares', [\App\Http\Controllers\ShareController::class, 'index'])->name('shares.index')->middleware('can:View Contributions');
+
     Route::get('contributions/register', [ContributionController::class, 'register'])->name('contributions.register')->middleware('can:View Contributions');
 
     Route::get('contributions/payments', [PaymentController::class, 'index'])->name('contributions.payments.index')->middleware('can:View Contributions');
+    Route::get('contributions/payments/record', [PaymentController::class, 'create'])->name('contributions.payments.create')->middleware('can:Record Payments');
     Route::get('contributions/payments/preview', [PaymentController::class, 'preview'])->name('contributions.payments.preview')->middleware('can:Record Payments');
     Route::post('contributions/payments', [PaymentController::class, 'store'])->name('contributions.payments.store')->middleware('can:Record Payments');
     Route::put('contributions/payments/{payment}', [PaymentController::class, 'update'])->name('contributions.payments.update')->middleware('can:Manage Payments');

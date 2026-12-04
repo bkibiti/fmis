@@ -238,9 +238,10 @@ class CollectController extends Controller
     }
 
     /**
-     * Running loans with money overdue now, or an installment due by the end of the month.
+     * Every running loan with money still to pay: overdue now, due by the end of the month,
+     * or due later.
      *
-     * @return array{overdue: \Illuminate\Support\Collection, due: \Illuminate\Support\Collection}
+     * @return array{overdue: \Illuminate\Support\Collection, due: \Illuminate\Support\Collection, later: \Illuminate\Support\Collection}
      */
     private function loansToCollect(CarbonImmutable $today, CarbonImmutable $monthEnd): array
     {
@@ -277,6 +278,9 @@ class CollectController extends Controller
             'overdue' => $rows->filter(fn ($r) => $r['overdue'] > 0)->sortByDesc('overdue')->values(),
             'due' => $rows->filter(fn ($r) => $r['overdue'] <= 0 && $r['due_this_month'])
                 ->sortBy(fn ($r) => $r['next']->due_date->toDateString())->values(),
+            // Every other running loan that still has money to pay, next due date first.
+            'later' => $rows->filter(fn ($r) => $r['overdue'] <= 0 && ! $r['due_this_month'] && $r['outstanding'] > 0)
+                ->sortBy(fn ($r) => $r['next']?->due_date->toDateString() ?? '9999')->values(),
         ];
     }
 }

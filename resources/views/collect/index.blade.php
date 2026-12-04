@@ -155,7 +155,8 @@
             @endforeach
         </div>
     @else
-        @foreach (['overdue' => __('Overdue'), 'due' => __('Due this month')] as $key => $title)
+        @foreach (['overdue' => __('Overdue'), 'due' => __('Due this month'), 'later' => __('Due later')] as $key => $title)
+            @continue($key === 'later' && $loans['later']->isEmpty())
             <div class="cl-section {{ $key === 'overdue' ? 'text-danger' : '' }}">{{ $title }}</div>
             <div class="cl-card py-0">
                 @forelse ($loans[$key] as $row)
@@ -165,13 +166,16 @@
                             <span class="cl-sub">
                                 @if ($key === 'overdue')
                                     {{ $row['since'] ? __('since :date', ['date' => $row['since']->format('j/n/Y')]) : __('penalties unpaid') }} · {{ $row['loan']->loanType?->name }} {{ $fmt($row['loan']->effectiveAmount()) }}
-                                @else
+                                @elseif ($row['next'])
                                     {{ __('due :date', ['date' => $row['next']->due_date->format('j/n/Y')]) }} · {{ __('installment :number of :total', ['number' => $row['next']->number, 'total' => $row['loan']->installments->count()]) }}
+                                @endif
+                                @if ($key === 'later')
+                                    <br>{{ __('Left in total') }}: {{ $fmt($row['outstanding']) }}
                                 @endif
                             </span>
                         </span>
                         <span class="text-end">
-                            <b class="{{ $key === 'overdue' ? 'text-danger' : '' }}">{{ $fmt($key === 'overdue' ? $row['overdue'] : $row['next']->balance()) }}</b><br>
+                            <b class="{{ $key === 'overdue' ? 'text-danger' : '' }}">{{ $fmt($key === 'overdue' ? $row['overdue'] : ($row['next']?->balance() ?? $row['outstanding'])) }}</b><br>
                             @can('Record Loan Repayments')
                                 <button type="button" class="cl-btn {{ $key === 'overdue' ? 'cl-btn-p' : 'cl-btn-s' }} mt-1" style="min-height:38px" data-record-loan="{{ $row['loan']->id }}">{{ __('Record') }}</button>
                             @endcan
@@ -298,7 +302,7 @@
             'moreThanOwed' => __('More than owed'), 'nothingOwed' => __('Nothing owed.'), 'monthlyFee' => __('Monthly fee'),
             'owes' => __('owes'), 'loanRepayment' => __('Loan repayment'),
         ];
-        $jsLoans = collect($loans['overdue'])->concat($loans['due'])->map(fn ($r) => [
+        $jsLoans = collect($loans['overdue'])->concat($loans['due'])->concat($loans['later'])->map(fn ($r) => [
             'id' => $r['loan']->id, 'memberId' => $r['member']->id, 'name' => $r['member']->name,
             'label' => ($r['loan']->loanType?->name ?? __('Loan')).' '.formatAmount($r['loan']->effectiveAmount()),
             'overdue' => $r['overdue'], 'installment' => $r['installment'], 'outstanding' => $r['outstanding'],

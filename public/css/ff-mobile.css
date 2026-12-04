@@ -79,6 +79,29 @@
     background: #DDE3F1;
 }
 
+/* Collect: the raised round button in the middle of the tab bar */
+.ff-tab--center .ff-tab__icon,
+.ff-tab--center.is-active .ff-tab__icon {
+    width: 56px;
+    height: 56px;
+    margin-top: -26px;
+    border-radius: 50%;
+    border: 4px solid #fff;
+    background: var(--ff-navy);
+    color: #fff;
+    font-size: 1.6rem;
+    box-shadow: 0 6px 14px rgba(20, 37, 74, 0.3);
+}
+
+.ff-tab--center:active .ff-tab__icon {
+    background: var(--ff-navy-ink);
+}
+
+.ff-tab--center .ff-tab__label {
+    font-weight: 700;
+    color: var(--ff-navy);
+}
+
 /* ---------- Phone layout ---------- */
 @media (max-width: 991.98px) {
     body {

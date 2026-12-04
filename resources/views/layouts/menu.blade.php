@@ -16,6 +16,15 @@
     </a>
 </li>
 
+@can('Record Payments')
+    <li class="nav-item">
+        <a href="{{ route('collect.index') }}" class="nav-link {{ request()->routeIs('collect.*') ? 'active' : '' }}">
+            <i class="nav-icon bi bi-wallet2"></i>
+            <p>{{ __('Collect') }}</p>
+        </a>
+    </li>
+@endcan
+
 @if ($myMember)
     <li class="nav-item {{ $accountActive ? 'menu-open' : '' }}">
         <a href="#" class="nav-link {{ $accountActive ? 'active' : '' }}">

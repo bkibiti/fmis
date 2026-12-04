@@ -20,7 +20,9 @@
             ['account.profile', 'bi-person', 'My profile', []],
         ] : [],
         'Money' => [
+            ['contributions.payments.index', 'bi-wallet2', 'Payments history', ['View Contributions']],
             ['contributions.register', 'bi-table', 'Contributions register', ['View Contributions']],
+            ['shares.index', 'bi-pie-chart', 'Shares', ['View Shares']],
             ['members.index', 'bi-people', 'Members', ['View Members']],
             ['expense.create', 'bi-plus-circle', 'Record expense', ['Add Expenses']],
             ['expense.index', 'bi-wallet2', 'Expense history', ['View Expense Management', 'View Expenses', 'Edit Expenses']],

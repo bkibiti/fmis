@@ -73,11 +73,6 @@
                     <a href="{{ route('contributions.register', ['year' => $y]) }}" class="{{ $y === $year ? 'is-on' : '' }}" @if ($y === $year) aria-current="page" @endif>{{ $y }}</a>
                 @endforeach
             </nav>
-            @can('Record Payments')
-                <button type="button" class="sd-btn sd-btn--primary d-none d-lg-inline-flex" data-bs-toggle="modal" data-bs-target="#record-payment">
-                    <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ __('Record payment') }}
-                </button>
-            @endcan
         </div>
     </header>
 
@@ -191,17 +186,7 @@
             <p class="rg-empty sd-muted" hidden>{{ __('No members match.') }}</p>
         </div>
     </section>
-
-    @can('Record Payments')
-        <button type="button" class="rg-fab d-lg-none" data-bs-toggle="modal" data-bs-target="#record-payment">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i> {{ __('Record payment') }}
-        </button>
-    @endcan
 </div>
-
-@can('Record Payments')
-    @include('contributions.payments._form', ['mode' => 'create', 'members' => $rows->pluck('member')])
-@endcan
 @endsection
 
 @push("page_scripts")

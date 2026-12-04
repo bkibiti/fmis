@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\CollectController;
 use App\Http\Controllers\ConfigurationsController;
 use App\Http\Controllers\ContributionController;
 use App\Http\Controllers\ContributionSettingController;
@@ -140,6 +141,11 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
 
     // reminder routes
     Route::resource('reminders', ReminderController::class)->middleware('can:View Reminders');
+
+    // Collect: quick entry of monthly fees and loan repayments (phone-first)
+    Route::get('collect', [CollectController::class, 'index'])->name('collect.index')->middleware('can:Record Payments');
+    Route::post('collect', [CollectController::class, 'store'])->name('collect.store')->middleware('can:Record Payments');
+    Route::post('collect/undo', [CollectController::class, 'undo'])->name('collect.undo')->middleware('can:Record Payments');
 
     // SMS
     Route::get('/sms', [SmsController::class, 'index'])->name('sms.index')->middleware('can:View SMS');

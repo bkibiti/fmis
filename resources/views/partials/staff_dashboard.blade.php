@@ -13,13 +13,6 @@
     $cashShare = $fund > 0 ? max(0, $m['cash']) / $fund * 100 : 0;
     $pct = fn ($v) => rtrim(rtrim(number_format($v, 2), '0'), '.');
 
-    $actions = collect([
-        [fn () => route('contributions.payments.create'), 'bi-plus-lg', __('Record payment'), ['Record Payments'], true, __("Record\npayment")],
-        [fn () => route('loans.create'), 'bi-cash-coin', __('New loan'), ['Manage Loans'], false, __("New\nloan")],
-        [fn () => route('expense.create'), 'bi-receipt', __('Add expense'), ['Add Expenses'], false, __("Add\nexpense")],
-    ])->filter(fn ($a) => $user->canAny($a[3]));
-
-
     // Needs attention: overdue loans first, then the members who owe the most.
     $attention = collect();
     foreach ($l['overdue']->take(3) as $overdueLoan) {
@@ -62,24 +55,8 @@
                     @endforeach
                 </select>
             </form>
-            {{-- Desktop: buttons --}}
-            @foreach ($actions as [$url, $icon, $label, $perms, $primary])
-                <a href="{{ $url() }}" class="sd-btn d-none d-lg-inline-flex {{ $primary ? 'sd-btn--primary' : '' }}"><i class="bi {{ $icon }}" aria-hidden="true"></i> {{ $label }}</a>
-            @endforeach
         </div>
     </header>
-
-    {{-- Phones: app-style icon tiles --}}
-    @if ($actions->isNotEmpty())
-        <nav class="ff-actions sd-tiles d-lg-none" aria-label="{{ __('Quick actions') }}" style="grid-template-columns: repeat({{ $actions->count() }}, minmax(0, 1fr))">
-            @foreach ($actions as [$url, $icon, $label, $perms, $primary, $tileLabel])
-                <a href="{{ $url() }}" class="ff-action">
-                    <span class="ff-action__icon {{ $primary ? 'is-primary' : '' }}"><i class="bi {{ $icon }}" aria-hidden="true"></i></span>
-                    <span class="ff-action__label">{{ $tileLabel }}</span>
-                </a>
-            @endforeach
-        </nav>
-    @endif
 
     {{-- Key figures --}}
     <div class="sd-kpis">

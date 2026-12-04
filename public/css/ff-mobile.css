@@ -4,6 +4,8 @@
  * unchanged. Components prefixed ff- are used by the phone home screen and the "More" page.
  */
 :root {
+    /* Light only: phone browsers must not auto-darken the app (see partials/pwa_head) */
+    color-scheme: only light;
     --ff-navy: #1F3864;
     --ff-navy-ink: #14254A;
     --ff-orange: #E57200;

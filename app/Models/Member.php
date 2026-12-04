@@ -13,7 +13,14 @@ class Member extends Model
 
     protected $table = 'members';
 
-    protected $fillable = ['name', 'phone', 'email', 'created_by', 'updated_by'];
+    protected $fillable = ['name', 'phone', 'phone2', 'sms_to', 'email', 'created_by', 'updated_by'];
+
+    /** Which number(s) SMS go to => label */
+    public const SMS_TO = [
+        'main' => 'Main number only',
+        'second' => 'Second number only',
+        'both' => 'Both numbers',
+    ];
 
     /**
      * The login linked to this member, if the admin has created or linked one. Set via the
@@ -49,6 +56,26 @@ class Member extends Model
         }
 
         return null;
+    }
+
+    /**
+     * The number(s) SMS should go to, in 255... form. If the chosen number is missing or
+     * invalid, the other one is used, so a member with any valid number still gets messages.
+     *
+     * @return array<int, string>
+     */
+    public function smsNumbers(): array
+    {
+        $main = self::normalizePhone($this->phone);
+        $second = self::normalizePhone($this->phone2);
+
+        $numbers = match ($this->sms_to) {
+            'second' => [$second ?? $main],
+            'both' => [$main, $second],
+            default => [$main ?? $second],
+        };
+
+        return array_values(array_unique(array_filter($numbers)));
     }
 
     public function dues(): HasMany

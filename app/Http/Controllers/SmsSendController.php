@@ -26,11 +26,12 @@ class SmsSendController extends Controller
     {
         $owing = $arrears->all();
 
-        $members = Member::query()->orderBy('name')->get(['id', 'name', 'phone'])
+        $members = Member::query()->orderBy('name')->get(['id', 'name', 'phone', 'phone2', 'sms_to'])
             ->map(fn (Member $m) => [
                 'id' => $m->id,
                 'name' => $m->name,
-                'phone' => Member::normalizePhone($m->phone),
+                'phone' => $m->smsNumbers()[0] ?? null,
+                'numbers' => count($m->smsNumbers()),
                 'owed' => $owing[$m->id] ?? 0.0,
             ]);
 
@@ -74,7 +75,7 @@ class SmsSendController extends Controller
 
         $counts = ['sent' => 0, 'test' => 0, 'failed' => 0, 'no_phone' => 0];
         foreach ($members as $member) {
-            if (Member::normalizePhone($member->phone) === null) {
+            if ($member->smsNumbers() === []) {
                 $counts['no_phone']++;
 
                 continue;
@@ -86,8 +87,9 @@ class SmsSendController extends Controller
                 '{total}' => formatAmount($owing[$member->id] ?? 0),
             ]);
 
-            $sms = $sender->send($member->phone, $text, 'custom', $member);
-            $counts[$sms->status === SmsMessage::STATUS_FAILED ? 'failed' : $sms->status]++;
+            foreach ($sender->sendToMember($member, $text, 'custom') as $sms) {
+                $counts[$sms->status === SmsMessage::STATUS_FAILED ? 'failed' : $sms->status]++;
+            }
         }
 
         $parts = [];

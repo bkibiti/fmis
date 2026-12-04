@@ -70,6 +70,11 @@ class MemberDue extends Model
             return 'Current month';
         }
 
+        // A future month paid in advance: part paid, or not due yet if nothing reached it.
+        if ($periodStr > $currentMonthPeriod && ! $fullyPaid) {
+            return (float) $this->amount_paid > 0 ? 'Partly paid' : 'Not yet due';
+        }
+
         if ($fullyPaid) {
             return $penaltyCount > 0 ? 'Paid late' : 'Paid on time';
         }

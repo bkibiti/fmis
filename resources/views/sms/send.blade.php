@@ -15,7 +15,7 @@
 @php
     $audience = old('audience', 'all');
     $chosen = collect(old('member_ids', []))->map(fn ($id) => (int) $id)->all();
-    $jsMembers = $members->map(fn ($m) => ['id' => $m['id'], 'name' => $m['name'], 'ok' => $m['phone'] !== null, 'owed' => formatAmount($m['owed']), 'owes' => $m['owed'] > 0])->values();
+    $jsMembers = $members->map(fn ($m) => ['id' => $m['id'], 'name' => $m['name'], 'ok' => $m['phone'] !== null, 'n' => $m['numbers'], 'owed' => formatAmount($m['owed']), 'owes' => $m['owed'] > 0])->values();
     $jsText = [
         'confirm' => __('Send this message to :count members (:sms SMS)?'),
         'confirmTest' => __('Test mode: log this message for :count members? Nothing will be sent.'),
@@ -82,8 +82,13 @@
                             <span class="flex-grow-1">{{ $m['name'] }}</span>
                             @if (! $m['phone'])
                                 <small class="text-danger">{{ __('No phone') }}</small>
-                            @elseif ($m['owed'] > 0)
-                                <small class="sms-pick__owes">{{ __('Owes :amount', ['amount' => formatAmount($m['owed'])]) }}</small>
+                            @else
+                                @if ($m['numbers'] > 1)
+                                    <small class="text-body-secondary">{{ __('2 numbers') }}</small>
+                                @endif
+                                @if ($m['owed'] > 0)
+                                    <small class="sms-pick__owes">{{ __('Owes :amount', ['amount' => formatAmount($m['owed'])]) }}</small>
+                                @endif
                             @endif
                         </label>
                     @endforeach
@@ -173,7 +178,7 @@
                 document.getElementById('pv-parts').textContent = parts(text.length);
 
                 var total = 0;
-                list.forEach(function (m) { total += parts(render(box.value, m).length); });
+                list.forEach(function (m) { total += parts(render(box.value, m).length) * (m.n || 1); });
                 document.getElementById('sum-people').textContent = list.length;
                 document.getElementById('sum-sms').textContent = total;
                 document.getElementById('send-btn').disabled = list.length === 0;

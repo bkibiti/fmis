@@ -42,7 +42,15 @@
                         @foreach ($members as $m)
                             <tr>
                                 <td>{{ $m->name }}</td>
-                                <td>{{ $m->phone }}</td>
+                                <td>
+                                    {{ $m->phone }}
+                                    @if ($m->phone2)
+                                        <small class="d-block text-body-secondary">{{ $m->phone2 }}</small>
+                                    @endif
+                                    @if ($m->sms_to && $m->sms_to !== 'main')
+                                        <small class="d-block text-body-secondary"><i class="bi bi-chat-dots"></i> SMS: {{ $m->sms_to === 'both' ? 'both numbers' : 'second number' }}</small>
+                                    @endif
+                                </td>
                                 <td>{{ $m->email }}</td>
                                 <td>@include('members._login_badge', ['member' => $m])</td>
                                 <td style="white-space: nowrap">

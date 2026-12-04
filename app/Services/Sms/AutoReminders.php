@@ -231,7 +231,8 @@ class AutoReminders
     {
         $this->counts[$key] ??= ['sent' => 0, 'test' => 0, 'failed' => 0, 'skipped' => 0];
 
-        if (! $member || Member::normalizePhone($member->phone) === null) {
+        $numbers = $member ? $member->smsNumbers() : [];
+        if ($numbers === []) {
             $this->counts[$key]['skipped']++;
 
             return;
@@ -245,16 +246,21 @@ class AutoReminders
         $text = $this->templates[$key]->render($values);
 
         if ($this->dryRun) {
-            $already = SmsMessage::where('reference', $reference)->whereIn('status', [SmsMessage::STATUS_SENT, SmsMessage::STATUS_TEST])->exists();
-            $this->preview[] = ($already ? '[already sent] ' : '').$member->name.': '.$text;
-            $this->counts[$key][$already ? 'skipped' : 'test']++;
+            $main = Member::normalizePhone($member->phone);
+            foreach ($numbers as $number) {
+                $ref = $number === $main ? $reference : $reference.'#2';
+                $already = SmsMessage::where('reference', $ref)->whereIn('status', [SmsMessage::STATUS_SENT, SmsMessage::STATUS_TEST])->exists();
+                $this->preview[] = ($already ? '[already sent] ' : '').$member->name.' ('.$number.'): '.$text;
+                $this->counts[$key][$already ? 'skipped' : 'test']++;
+            }
 
             return;
         }
 
-        $sms = $this->sender->send($member->phone, $text, $key, $member, $reference);
-        $status = $sms->wasRecentlyCreated ? $sms->status : 'skipped';
-        $this->counts[$key][$status === SmsMessage::STATUS_FAILED ? 'failed' : $status]++;
+        foreach ($this->sender->sendToMember($member, $text, $key, $reference) as $sms) {
+            $status = $sms->wasRecentlyCreated ? $sms->status : 'skipped';
+            $this->counts[$key][$status === SmsMessage::STATUS_FAILED ? 'failed' : $status]++;
+        }
     }
 
     private function enabled(string $key): bool

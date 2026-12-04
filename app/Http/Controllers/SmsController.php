@@ -82,7 +82,9 @@ class SmsController extends Controller
             'test_message' => 'required|string|max:480',
         ]);
 
-        $member = ($phone = Member::normalizePhone($data['test_phone'])) ? Member::where('phone', $phone)->first() : null;
+        $member = ($phone = Member::normalizePhone($data['test_phone']))
+            ? Member::where('phone', $phone)->orWhere('phone2', $phone)->first()
+            : null;
         $sms = $sender->send($data['test_phone'], $data['test_message'], 'test', $member);
 
         if ($sms->status === SmsMessage::STATUS_TEST) {

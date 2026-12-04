@@ -499,8 +499,9 @@ class ContributionLedger
     }
 
     /**
-     * Dues for future months that monthly-fee payments already cover in full, so a member who
-     * paid ahead sees those months as paid. Money short of a whole month stays as credit.
+     * Dues for future months that monthly-fee payments already cover, so a member who paid
+     * ahead sees those months as paid. Money short of a whole month goes to the next month as
+     * a part payment (e.g. 40,000 at 15,000 a month = Jan and Feb paid, 10,000 towards March).
      *
      * @param  array<int, array<string, mixed>>  $duesState  dues through the current month
      * @return array<int, array<string, mixed>>
@@ -520,10 +521,11 @@ class ContributionLedger
                 continue;
             }
 
-            if ($surplus < (float) $setting->monthly_amount) {
+            if ($surplus <= 0.5) {
                 break;
             }
 
+            // A part payment still gets its month (shown as part paid), then we stop.
             $advance[] = $this->createDue($member, $setting, $month);
             $surplus -= (float) $setting->monthly_amount;
         }

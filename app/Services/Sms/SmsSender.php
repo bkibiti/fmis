@@ -16,6 +16,26 @@ class SmsSender
     }
 
     /**
+     * Send to the member's chosen number(s): main, second or both (see Member::smsNumbers).
+     * The second number's reference gets "#2", so each number is protected from repeats
+     * on its own.
+     *
+     * @return array<int, SmsMessage> one per number; empty when the member has no valid number
+     */
+    public function sendToMember(Member $member, string $text, string $type = 'custom', ?string $reference = null): array
+    {
+        $main = Member::normalizePhone($member->phone);
+        $sent = [];
+
+        foreach ($member->smsNumbers() as $number) {
+            $ref = $reference === null ? null : ($number === $main ? $reference : $reference.'#2');
+            $sent[] = $this->send($number, $text, $type, $member, $ref);
+        }
+
+        return $sent;
+    }
+
+    /**
      * @param  string|null  $reference  a key such as "due:123:soon"; with one, a message that
      *                                  was already sent (or logged in test mode) is not sent again
      */

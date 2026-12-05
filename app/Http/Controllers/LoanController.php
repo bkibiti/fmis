@@ -10,6 +10,7 @@ use App\Services\LoanCalculator;
 use App\Services\LoanEligibility;
 use App\Services\LoanOverviewService;
 use App\Services\LoanService;
+use App\Services\MemberArrears;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -82,13 +83,38 @@ class LoanController extends Controller
         ]);
     }
 
-    public function create(): View
+    /**
+     * New loan, phone-first: pick a member, tap an amount and a length, confirm.
+     */
+    public function create(MemberArrears $arrears): View
     {
-        $members = Member::orderBy('name')->get();
+        $owing = $arrears->all();
+
+        // Each member's running loan (if any), so the picker can show who can borrow.
+        $running = Loan::query()->whereIn('status', Loan::ACTIVE_STATUSES)
+            ->with(['installments', 'penalties'])
+            ->get()->keyBy('member_id');
+
+        $members = Member::orderBy('name')->get(['id', 'name', 'phone'])->map(function (Member $m) use ($running, $owing) {
+            $loan = $running->get($m->id);
+            $next = $loan?->installments->sortBy('due_date')->first(fn ($i) => $i->balance() > 0);
+
+            return [
+                'id' => $m->id,
+                'name' => $m->name,
+                'phone' => $m->phone,
+                'can_borrow' => $loan === null,
+                'loan_owed' => $loan ? $loan->outstandingBalance() : 0,
+                'loan_due' => $next?->due_date->format('j/n/Y'),
+                'arrears' => $owing[$m->id] ?? 0,
+            ];
+        });
+
         $loanTypes = LoanType::where('is_active', true)->orderBy('name')->get();
         $paymentMethods = PaymentMethod::where('is_active', true)->orderBy('name')->get();
+        $defaultMethodId = optional($paymentMethods->first(fn ($m) => stripos($m->name, 'koba') !== false) ?? $paymentMethods->first())->id;
 
-        return view('loans.create', compact('members', 'loanTypes', 'paymentMethods'));
+        return view('loans.create', compact('members', 'loanTypes', 'paymentMethods', 'defaultMethodId'));
     }
 
     public function store(Request $request, LoanService $service): RedirectResponse
@@ -112,9 +138,18 @@ class LoanController extends Controller
             $request->user(),
         );
 
-        session()->flash('alert-success', 'Loan recorded.');
+        $loan->load(['member', 'installments', 'disbursementPaymentMethod']);
 
-        return redirect()->route('loans.show', $loan);
+        // Back to the form with a "Loan given" summary, ready for the next one.
+        return redirect()->route('loans.create')->with('loan_given', [
+            'id' => $loan->id,
+            'name' => $loan->member->name,
+            'amount' => $loan->effectiveAmount(),
+            'method' => $loan->disbursementPaymentMethod?->name,
+            'interest' => (float) $loan->installments->sum('interest'),
+            'total' => (float) $loan->installments->sum('amount'),
+            'due' => optional($loan->installments->sortBy('due_date')->last())->due_date?->format('j/n/Y'),
+        ]);
     }
 
     public function show(Loan $loan): View

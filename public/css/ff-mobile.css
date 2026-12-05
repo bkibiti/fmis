@@ -3003,3 +3003,361 @@ a.sh-row:hover {
     padding-left: 18px;
     font-size: 0.85rem;
 }
+
+/* ---------- New loan (phone-first) ---------- */
+.nl {
+    max-width: 560px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 12px;
+    padding-bottom: 24px;
+    color: var(--ff-ink);
+}
+
+.nl-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.nl-card {
+    background: #fff;
+    border: 1px solid var(--ff-line);
+    border-radius: 16px;
+    padding: 14px;
+    overflow: hidden;
+}
+
+.nl-label {
+    margin: 0 0 10px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ff-muted);
+}
+
+.nl-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.nl-muted {
+    font-size: 0.85rem;
+    color: var(--ff-muted);
+}
+
+.nl-member {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    text-align: left;
+    color: var(--ff-ink);
+}
+
+.nl-member__text {
+    flex: 1;
+    min-width: 0;
+}
+
+.nl-member__text b,
+.nl-prow__text b {
+    display: block;
+    font-size: 1rem;
+}
+
+.nl-member__text small,
+.nl-prow__text small {
+    display: block;
+    color: var(--ff-muted);
+}
+
+.nl-link {
+    font-weight: 700;
+    color: var(--ff-navy);
+}
+
+.nl-av {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #E8ECF6;
+    color: var(--ff-navy);
+    font-weight: 800;
+}
+
+.nl-amount {
+    margin: 0 0 12px;
+    font-size: 2rem;
+    font-weight: 800;
+    color: var(--ff-navy-ink);
+}
+
+.nl-grid2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.nl-chip {
+    min-height: 46px;
+    padding: 0 12px;
+    border: 1.5px solid #C9D0DE;
+    border-radius: 12px;
+    background: #fff;
+    color: var(--ff-navy);
+    font-weight: 700;
+}
+
+.nl-chip--big {
+    min-height: 54px;
+    font-size: 1.1rem;
+}
+
+.nl-chip.is-on {
+    background: var(--ff-navy);
+    border-color: var(--ff-navy);
+    color: #fff;
+}
+
+.nl-months {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+    gap: 6px;
+}
+
+.nl-textbtn {
+    margin-top: 8px;
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    font-weight: 700;
+    color: var(--ff-navy);
+}
+
+.nl-seg {
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    border: 1.5px solid #C9D0DE;
+    border-radius: 12px;
+}
+
+.nl-seg button {
+    flex: 1;
+    min-height: 42px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--ff-muted);
+    font-weight: 700;
+}
+
+.nl-seg button.is-on {
+    background: var(--ff-navy);
+    color: #fff;
+}
+
+.nl-date {
+    max-width: 180px;
+    min-height: 40px;
+}
+
+.nl-warn {
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #FBE3E1;
+    color: #8E1B14;
+    font-weight: 600;
+}
+
+.nl-bar {
+    position: sticky;
+    bottom: 12px;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--ff-line);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 6px 18px rgba(20, 37, 74, 0.12);
+}
+
+.nl-bar__sum {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.nl-bar__sum small {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--ff-muted);
+}
+
+.nl-bar__sum b {
+    font-size: 1.15rem;
+    color: var(--ff-navy-ink);
+}
+
+.nl-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 54px;
+    border-radius: 14px;
+    font-size: 1.05rem;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.nl-btn--primary {
+    border: 0;
+    background: var(--ff-navy);
+    color: #fff;
+}
+
+.nl-btn--primary:hover {
+    color: #fff;
+}
+
+.nl-btn--primary:disabled {
+    opacity: 0.45;
+}
+
+.nl-btn--outline {
+    border: 1.5px solid var(--ff-navy);
+    background: #fff;
+    color: var(--ff-navy);
+}
+
+/* Picker */
+.nl-picker.offcanvas-bottom {
+    height: 88vh;
+    border-radius: 20px 20px 0 0;
+}
+
+.nl-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 46px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1.5px solid #C9D0DE;
+    border-radius: 12px;
+    color: var(--ff-muted);
+}
+
+.nl-search input {
+    width: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: 1rem;
+}
+
+.nl-prow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 62px;
+    padding: 8px 14px;
+    border: 0;
+    border-bottom: 1px solid #EEF0F5;
+    background: #fff;
+    text-align: left;
+    color: var(--ff-ink);
+}
+
+.nl-prow.is-off {
+    color: var(--ff-muted);
+}
+
+.nl-prow.is-off .nl-av {
+    background: #F3F4F8;
+    color: var(--ff-muted);
+}
+
+.nl-prow__text {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Done */
+.nl-done {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding-top: 24px;
+    text-align: center;
+}
+
+.nl-done h1 {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--ff-navy-ink);
+}
+
+.nl-done p {
+    margin: 0;
+    color: var(--ff-muted);
+}
+
+.nl-done__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    background: #DDF2E5;
+    color: #0F5A2E;
+    font-size: 2.4rem;
+}
+
+.nl-lines {
+    padding: 4px 16px;
+}
+
+.nl-lines div {
+    display: flex;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid #EEF0F5;
+}
+
+.nl-lines div:last-child {
+    border-bottom: 0;
+}
+
+.nl-lines span {
+    color: var(--ff-muted);
+}
+
+.nl-done__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+@media (max-width: 991.98px) {
+    .nl-bar {
+        bottom: calc(var(--ff-tab-h) + 10px + env(safe-area-inset-bottom));
+    }
+}

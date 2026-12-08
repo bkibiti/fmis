@@ -69,6 +69,9 @@
         <nav class="cl-seg flex-grow-1" aria-label="{{ __('Collect') }}">
             <a href="{{ route('collect.index', ['month' => $monthKey]) }}" class="{{ $tab === 'fees' ? 'on' : '' }}">{{ __('Fees') }}</a>
             <a href="{{ route('collect.index', ['month' => $monthKey, 'tab' => 'loans']) }}" class="{{ $tab === 'loans' ? 'on' : '' }}">{{ __('Loans') }}</a>
+            @if ($sharesType)
+                <a href="{{ route('collect.index', ['month' => $monthKey, 'tab' => 'shares']) }}" class="{{ $tab === 'shares' ? 'on' : '' }}">{{ __('Shares') }}</a>
+            @endif
             @if ($otherTypes->isNotEmpty())
                 <a href="{{ route('collect.index', ['month' => $monthKey, 'tab' => 'other']) }}" class="{{ $tab === 'other' ? 'on' : '' }}">{{ __('Other') }}</a>
             @endif
@@ -126,6 +129,28 @@
             @empty
                 <div class="py-4 text-center text-body-secondary">{{ __('No one has paid :month yet.', ['month' => $monthName]) }}</div>
             @endforelse
+        </div>
+    @elseif ($tab === 'shares' && $sharesType)
+        <p class="cl-sub mb-0 px-1">{{ __('Shares cost :price each.', ['price' => $fmt($sharePrice)]) }}</p>
+        <label class="d-flex align-items-center gap-2 cl-card py-0" style="min-height:48px">
+            <i class="bi bi-search text-body-secondary" aria-hidden="true"></i>
+            <input type="search" id="cl-other-search" class="border-0 flex-grow-1" style="outline:0;min-height:46px;background:transparent"
+                placeholder="{{ __('Search members') }}" aria-label="{{ __('Search members') }}">
+        </label>
+        <div class="cl-card py-0">
+            @foreach ($everyone as $row)
+                @php $held = (int) ($shareHoldings[$row['member']->id] ?? 0); @endphp
+                <div class="cl-row" data-other-row data-name="{{ mb_strtolower($row['member']->name) }}">
+                    <span class="cl-av">{{ $initials($row['member']->name) }}</span>
+                    <span class="flex-grow-1">
+                        <b>{{ $row['member']->name }}</b><br>
+                        <span class="cl-sub">{{ $held > 0 ? __('Has :count shares', ['count' => number_format($held)]) : __('No shares yet') }}</span>
+                    </span>
+                    @can('Record Payments')
+                        <button type="button" class="cl-btn cl-btn-p" data-record-shares="{{ $row['member']->id }}">{{ __('Buy') }}</button>
+                    @endcan
+                </div>
+            @endforeach
         </div>
     @elseif ($tab === 'other')
         <p class="cl-sub mb-0 px-1">{{ __('Other payments') }}: {{ $otherTypes->pluck('name')->implode(', ') }}</p>
@@ -295,7 +320,7 @@
             'otherPayment' => __('Other payment'), 'allFines' => __('All fines'), 'shares' => __(':count shares'),
             'sharePrice' => __('Shares cost :price each, so the amount must be a multiple of :price.', ['price' => formatAmount($sharePrice)]),
             'finesOldest' => __('Where it goes (oldest first)'), 'fineCredit' => __('Kept for future fines'),
-            'recordedAs' => __('Recorded as'), 'finesOwed' => __('Fines owed'),
+            'recordedAs' => __('Recorded as'), 'each' => __('each'), 'finesOwed' => __('Fines owed'),
             'all' => __('All'), 'oneInstallment' => __('1 installment'), 'allOverdue' => __('All overdue'), 'payOff' => __('Pay off'),
             'whereFee' => __('Where it goes (fines first)'), 'whereLoan' => __('Where it goes (penalties first)'),
             'enterAmount' => __('Enter an amount.'), 'part' => __('part'), 'credit' => __('Next months (paid ahead)'),
@@ -316,9 +341,11 @@
         const loans = @json($jsLoans);
         const others = @json($jsOthers);
         const types = @json($jsTypes);
+        const sharesType = @json($sharesType ? ['id' => $sharesType->id, 'name' => $sharesType->name, 'role' => $sharesType->ledger_role] : null);
         const sharePrice = @json($sharePrice);
         const typeSelect = document.getElementById('cl-type-select');
-        const currentType = () => types.find(x => String(x.id) === String(typeSelect.value)) || { role: 'none', name: '' };
+        const currentType = () => (current && current.fixedType)
+            || types.find(x => typeSelect && String(x.id) === String(typeSelect.value)) || { role: 'none', name: '' };
         const feeTypeId = @json($feeType?->id);
         const loanTypeId = @json($loanType?->id);
         const monthName = @json(__($month->format('F')));
@@ -476,6 +503,24 @@
             sheet.show();
         }
 
+        // Shares tab: the same sheet, type fixed to Shares.
+        function openShares(memberId) {
+            const d = others.find(o => o.id === memberId); if (!d || !sharesType) return;
+            current = { kind: 'other', data: d, fixedType: sharesType };
+            $('cl-member').value = d.id;
+            $('cl-type').value = sharesType.id;
+            $('cl-loan').disabled = true; $('cl-fee-raw').disabled = true;
+            $('cl-initials').textContent = initials(d.name);
+            $('cl-sheet-title').textContent = d.name;
+            $('cl-subtitle').textContent = sharesType.name + ' · ' + nf.format(sharePrice) + ' ' + t.each;
+            $('cl-loan-stats').classList.add('d-none');
+            $('cl-fee-wrap').classList.replace('d-flex', 'd-none');
+            $('cl-save-next').classList.add('d-none');
+            $('cl-type-wrap').classList.add('d-none');
+            setAmount(0);
+            sheet.show();
+        }
+
         typeSelect && typeSelect.addEventListener('change', () => {
             $('cl-type').value = typeSelect.value;
             const role = currentType().role;
@@ -550,6 +595,7 @@
         document.querySelectorAll('[data-record-fee]').forEach(b => b.addEventListener('click', () => openFee(Number(b.dataset.recordFee))));
         document.querySelectorAll('[data-record-loan]').forEach(b => b.addEventListener('click', () => openLoan(Number(b.dataset.recordLoan))));
         document.querySelectorAll('[data-record-other]').forEach(b => b.addEventListener('click', () => openOther(Number(b.dataset.recordOther))));
+        document.querySelectorAll('[data-record-shares]').forEach(b => b.addEventListener('click', () => openShares(Number(b.dataset.recordShares))));
         const otherSearch = $('cl-other-search');
         if (otherSearch) otherSearch.addEventListener('input', () => {
             const q = otherSearch.value.trim().toLowerCase();

@@ -46,7 +46,7 @@ class CollectController extends Controller
             $ledger->rebuildAll();
         }
         $monthEnd = $month->endOfMonth();
-        $tab = in_array($request->query('tab'), ['loans', 'other'], true) ? $request->query('tab') : 'fees';
+        $tab = in_array($request->query('tab'), ['loans', 'shares', 'other'], true) ? $request->query('tab') : 'fees';
 
         $members = Member::query()->orderBy('name')->get();
         $memberIds = $members->pluck('id');
@@ -117,10 +117,15 @@ class CollectController extends Controller
         $methods = PaymentMethod::query()->orderBy('name')->get();
         $defaultMethod = $methods->first(fn ($m) => stripos($m->name, 'koba') !== false) ?? $methods->first();
 
-        // "Other": every active payment type that isn't the monthly fee or a loan repayment.
+        // "Shares" has its own tab; "Other" is every other active type that isn't the monthly
+        // fee or a loan repayment (fines / penalties and anything else).
+        $sharesType = PaymentType::query()->where('is_active', true)->where('ledger_role', PaymentType::ROLE_SHARES)->first();
         $otherTypes = PaymentType::query()->where('is_active', true)
-            ->whereNotIn('ledger_role', [PaymentType::ROLE_MONTHLY_FEE, PaymentType::ROLE_LOAN])
+            ->whereNotIn('ledger_role', [PaymentType::ROLE_MONTHLY_FEE, PaymentType::ROLE_LOAN, PaymentType::ROLE_SHARES])
             ->orderBy('name')->get();
+        $shareHoldings = $sharesType
+            ? app(ShareService::class)->summary($today->year)['members']->pluck('shares', 'member_id')
+            : collect();
         $everyone = $rows->sortBy(fn ($r) => mb_strtolower($r['member']->name))->values();
 
         $months = collect(range(0, 5))->map(fn ($i) => $today->startOfMonth()->subMonthsNoOverflow($i));
@@ -136,6 +141,8 @@ class CollectController extends Controller
             'loans' => $loans,
             'everyone' => $everyone,
             'otherTypes' => $otherTypes,
+            'sharesType' => $sharesType,
+            'shareHoldings' => $shareHoldings,
             'sharePrice' => app(ShareService::class)->price(),
             'feeType' => $feeType,
             'loanType' => $loanType,
@@ -157,7 +164,7 @@ class CollectController extends Controller
             'fee_amount' => 'nullable|numeric|min:0',
             'next_member_id' => 'nullable|integer',
             'month' => 'nullable|date_format:Y-m',
-            'tab' => 'nullable|in:fees,loans,other',
+            'tab' => 'nullable|in:fees,loans,shares,other',
         ]);
 
         $before = (int) Payment::withTrashed()->max('id');

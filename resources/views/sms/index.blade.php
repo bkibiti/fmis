@@ -33,6 +33,9 @@
                     {{ $status['balance'] }}
                 @else
                     <span class="fs-6">{{ __('Could not read the balance') }}</span>
+                    @if ($status['balance_error'])
+                        <span class="d-block small fw-normal" style="color:#DCE3F2">{{ __('MobiShastra says') }}: {{ $status['balance_error'] }}</span>
+                    @endif
                 @endif
             </p>
             <p class="rg-note">{{ $status['live'] ? __('From your MobiShastra account') : __('Shown when SMS is live') }}</p>

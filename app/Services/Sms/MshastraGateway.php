@@ -31,6 +31,9 @@ class MshastraGateway
         '013' => 'Server error',
     ];
 
+    /** Why the last balance() call returned null (MobiShastra's answer, or the error). */
+    public ?string $lastBalanceError = null;
+
     public function isLive(): bool
     {
         return (bool) config('services.mshastra.live');
@@ -111,7 +114,11 @@ class MshastraGateway
      */
     public function balance(): ?string
     {
+        $this->lastBalanceError = null;
+
         if (! $this->isConfigured()) {
+            $this->lastBalanceError = 'SMS login details missing';
+
             return null;
         }
 
@@ -121,12 +128,21 @@ class MshastraGateway
                 'pwd' => config('services.mshastra.password'),
             ]);
         } catch (Throwable $e) {
+            $this->lastBalanceError = 'Could not reach MobiShastra';
+
             return null;
         }
 
-        $body = trim(strip_tags($response->body()));
+        $body = mb_substr(trim(strip_tags($response->body())), 0, 60);
 
-        return $response->successful() && $body !== '' ? mb_substr($body, 0, 60) : null;
+        // A balance has a number in it; anything else ("Invalid Password", ...) is an error.
+        if (! $response->successful() || ! preg_match('/\d/', $body)) {
+            $this->lastBalanceError = $body !== '' ? $body : 'No answer from MobiShastra';
+
+            return null;
+        }
+
+        return $body;
     }
 
     /**

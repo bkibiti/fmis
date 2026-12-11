@@ -108,6 +108,7 @@ class SmsController extends Controller
             'configured' => $sms->isConfigured(),
             'sender_id' => $sms->senderId(),
             'balance' => $withBalance && $sms->isLive() ? $sms->balance() : null,
+            'balance_error' => $sms->lastBalanceError,
         ];
     }
 }

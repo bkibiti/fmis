@@ -41,8 +41,12 @@ class SmsController extends Controller
         return view('sms.index', compact('status', 'stats', 'lastMessage'));
     }
 
+    /** Log clean-up choices, in months. */
+    private const CLEANUP_MONTHS = [3, 6, 12, 24];
+
     public function log(Request $request): View
     {
+        $perPage = in_array((int) $request->query('per_page'), [10, 25, 50, 100], true) ? (int) $request->query('per_page') : 25;
         $filter = in_array($request->query('status'), ['sent', 'failed', 'test'], true) ? $request->query('status') : 'all';
         $search = trim((string) $request->query('q', ''));
 
@@ -60,10 +64,32 @@ class SmsController extends Controller
                 });
             })
             ->latest('id')
-            ->paginate(25)
+            ->paginate($perPage)
             ->withQueryString();
 
-        return view('sms.log', compact('messages', 'filter', 'search'));
+        // Clean-up choices: months => how many messages are older than that.
+        $cleanup = collect(self::CLEANUP_MONTHS)->mapWithKeys(fn ($months) => [
+            $months => SmsMessage::where('created_at', '<', now()->subMonths($months))->count(),
+        ]);
+
+        return view('sms.log', compact('messages', 'filter', 'search', 'perPage', 'cleanup'));
+    }
+
+    /**
+     * Delete log entries older than the chosen number of months. The shortest choice is
+     * 3 months, so the "don't send twice" records for current reminders are always kept.
+     */
+    public function cleanup(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'older_than' => ['required', 'integer', 'in:'.implode(',', self::CLEANUP_MONTHS)],
+        ]);
+
+        $deleted = SmsMessage::where('created_at', '<', now()->subMonths((int) $data['older_than']))->delete();
+
+        session()->flash('alert-success', __(':count old messages deleted from the log.', ['count' => number_format($deleted)]));
+
+        return redirect()->route('sms.log');
     }
 
     public function testForm(MshastraGateway $sms): View

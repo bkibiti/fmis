@@ -77,14 +77,63 @@
             @endforelse
         </div>
 
-        @if ($messages->hasPages())
-            <div class="rg-foot">{{ $messages->links('pagination::bootstrap-5') }}</div>
+        @if ($messages->total() > 0)
+            <div class="rg-foot sms-pager">
+                <form method="GET" class="sms-pager__size">
+                    @if ($filter !== 'all') <input type="hidden" name="status" value="{{ $filter }}"> @endif
+                    @if ($search !== '') <input type="hidden" name="q" value="{{ $search }}"> @endif
+                    <label for="per_page" class="sd-muted mb-0">{{ __('Per page') }}</label>
+                    <select id="per_page" name="per_page" class="form-select form-select-sm" onchange="this.form.submit()">
+                        @foreach ([10, 25, 50, 100] as $n)
+                            <option value="{{ $n }}" @selected($perPage === $n)>{{ $n }}</option>
+                        @endforeach
+                    </select>
+                    <span class="sd-muted d-sm-none">{{ __(':from–:to of :total', ['from' => $messages->firstItem(), 'to' => $messages->lastItem(), 'total' => number_format($messages->total())]) }}</span>
+                </form>
+                @if ($messages->hasPages())
+                    {{ $messages->onEachSide(1)->links('pagination::bootstrap-5') }}
+                @endif
+            </div>
         @endif
     </section>
+
+    @can('Send SMS')
+        <section class="sd-card">
+            <h2 class="sms-title mb-1">{{ __('Clean up old messages') }}</h2>
+            <p class="sd-muted">{{ __('Delete log entries you no longer need. This cannot be undone.') }}</p>
+            <form action="{{ route('sms.log.cleanup') }}" method="POST" class="sms-cleanup" id="sms-cleanup">
+                @csrf
+                @method('DELETE')
+                <label for="older_than" class="visually-hidden">{{ __('Older than') }}</label>
+                <select id="older_than" name="older_than" class="form-select">
+                    @foreach ($cleanup as $months => $count)
+                        <option value="{{ $months }}" data-count="{{ $count }}" @selected($months === 12)>
+                            {{ __('Older than :period', ['period' => $months >= 12 ? trans_choice(':count year|:count years', $months / 12) : __(':count months', ['count' => $months])]) }}
+                            ({{ number_format($count) }})
+                        </option>
+                    @endforeach
+                </select>
+                <button type="submit" class="sd-btn sms-btn-danger"><i class="bi bi-trash" aria-hidden="true"></i> {{ __('Delete') }}</button>
+            </form>
+        </section>
+    @endcan
 </div>
 @endsection
 
 @push('page_scripts')
     @include('partials.notification')
-    <script>document.title = document.title.concat(" | {{ __('Message log') }}");</script>
+    <script>
+        document.title = document.title.concat(" | {{ __('Message log') }}");
+
+        (function () {
+            var form = document.getElementById('sms-cleanup');
+            if (! form) return;
+            var t = @json(['none' => __('No messages are that old.'), 'confirm' => __('Delete :count messages from the log? This cannot be undone.')]);
+            form.addEventListener('submit', function (e) {
+                var count = Number(form.older_than.selectedOptions[0].dataset.count || 0);
+                if (! count) { e.preventDefault(); alert(t.none); return; }
+                if (! confirm(t.confirm.replace(':count', count.toLocaleString('en-US')))) e.preventDefault();
+            });
+        })();
+    </script>
 @endpush

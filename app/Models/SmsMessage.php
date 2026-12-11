@@ -25,6 +25,7 @@ class SmsMessage extends Model
         'loan_due_soon' => 'Loan installment due soon',
         'loan_overdue' => 'Loan overdue',
         'penalty_added' => 'New penalty',
+        'loan_given' => 'Loan given',
     ];
 
     protected $table = 'sms_messages';

@@ -151,6 +151,7 @@
 
                 @if ($canEdit)
                     <div class="sms-tpl__actions">
+                        <a href="{{ route('sms.send', ['template' => $tpl->key]) }}" class="sd-btn me-auto"><i class="bi bi-send" aria-hidden="true"></i> {{ __('Send to members') }}</a>
                         <button type="submit" name="reset" value="1" class="sd-btn"
                             onclick="return confirm('{{ __('Put back the original wording?') }}')">{{ __('Reset to default') }}</button>
                         <button type="submit" class="sd-btn sd-btn--primary">{{ __('Save') }}</button>

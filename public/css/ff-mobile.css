@@ -3361,3 +3361,54 @@ a.sh-row:hover {
         bottom: calc(var(--ff-tab-h) + 10px + env(safe-area-inset-bottom));
     }
 }
+
+/* SMS log: pager and clean-up */
+.sms-pager {
+    border-top: 1px solid var(--ff-line);
+}
+
+.sms-pager__size {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+.sms-pager__size select {
+    width: auto;
+    min-height: 36px;
+}
+
+.sms-pager nav {
+    flex: 1;
+    min-width: 0;
+}
+
+.sms-pager .pagination {
+    margin: 0;
+    flex-wrap: wrap;
+}
+
+.sms-cleanup {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.sms-cleanup select {
+    flex: 1 1 220px;
+    width: auto;
+    min-height: 44px;
+}
+
+.sms-btn-danger {
+    background: #A4231B;
+    border-color: #A4231B;
+    color: #fff;
+}
+
+.sms-btn-danger:hover {
+    background: #8E1B14;
+    color: #fff;
+}

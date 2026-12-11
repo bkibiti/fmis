@@ -15,7 +15,11 @@
 @php
     $audience = old('audience', 'all');
     $chosen = collect(old('member_ids', []))->map(fn ($id) => (int) $id)->all();
-    $jsMembers = $members->map(fn ($m) => ['id' => $m['id'], 'name' => $m['name'], 'ok' => $m['phone'] !== null, 'n' => $m['numbers'], 'owed' => formatAmount($m['owed']), 'owes' => $m['owed'] > 0])->values();
+    $jsMembers = $members->map(fn ($m) => ['id' => $m['id'], 'name' => $m['name'], 'ok' => $m['phone'] !== null, 'n' => $m['numbers'], 'owes' => $m['owed'] > 0, 'loan' => $m['has_loan'], 'v' => $m['values']])->values();
+    $placeholderInfo = collect(\App\Models\SmsTemplate::PLACEHOLDERS)->map(fn ($p) => __($p[0]));
+    $blankTags = \App\Http\Controllers\SmsSendController::PLACEHOLDERS;
+    $oldTemplate = old('template', request('template'));
+    $startBody = optional($templates->firstWhere('key', $oldTemplate))['body'] ?? 'Habari {name}, ';
     $jsText = [
         'confirm' => __('Send this message to :count members (:sms SMS)?'),
         'confirmTest' => __('Test mode: log this message for :count members? Nothing will be sent.'),
@@ -52,6 +56,10 @@
                 <label class="sms-aud__opt">
                     <input type="radio" name="audience" value="arrears" class="js-aud" @checked($audience === 'arrears')>
                     <span><strong>{{ __('Members in arrears') }}</strong><small>{{ __(':count members', ['count' => $counts['arrears']]) }}</small></span>
+                </label>
+                <label class="sms-aud__opt">
+                    <input type="radio" name="audience" value="loans" class="js-aud" @checked($audience === 'loans')>
+                    <span><strong>{{ __('Members with a loan') }}</strong><small>{{ __(':count members', ['count' => $counts['loans']]) }}</small></span>
                 </label>
                 <label class="sms-aud__opt">
                     <input type="radio" name="audience" value="chosen" class="js-aud" @checked($audience === 'chosen')>
@@ -99,16 +107,20 @@
         {{-- 2. Message --}}
         <section class="sd-card">
             <h2 class="sms-title">2. {{ __('Message') }}</h2>
+            <label for="sms-template" class="form-label">{{ __('Start from a template') }}</label>
+            <select id="sms-template" name="template" class="form-select mb-2">
+                <option value="">{{ __('Blank message') }}</option>
+                @foreach ($templates as $tpl)
+                    <option value="{{ $tpl['key'] }}" @selected($oldTemplate === $tpl['key'])>{{ $tpl['name'] }}</option>
+                @endforeach
+            </select>
             <label for="sms-message" class="visually-hidden">{{ __('Message') }}</label>
             <textarea id="sms-message" name="message" class="form-control" rows="4" maxlength="459" required
-                placeholder="{{ __('Habari {name}, ...') }}">{{ old('message', 'Habari {name}, ') }}</textarea>
+                placeholder="{{ __('Habari {name}, ...') }}">{{ old('message', $startBody) }}</textarea>
             @error('message') <div class="text-danger small mt-1">{{ $message }}</div> @enderror
 
-            <div class="sms-tpl__tags mt-2">
-                <button type="button" class="sms-tag js-tag" data-tag="{name}" title="{{ __('Member name') }}">{name}</button>
-                <button type="button" class="sms-tag js-tag" data-tag="{group}" title="{{ __('Group name') }}">{group}</button>
-                <button type="button" class="sms-tag js-tag" data-tag="{total}" title="{{ __('Everything the member owes now') }}">{total}</button>
-            </div>
+            <div class="sms-tpl__tags mt-2" id="sms-tags"></div>
+            <p class="sd-muted small mt-2 mb-0" id="sms-loan-note" hidden>{{ __('Loan template: members without a running loan are skipped.') }}</p>
 
             <div class="sms-tpl__preview mt-3">
                 <div class="sms-tpl__preview-head">
@@ -141,7 +153,10 @@
         (function () {
             var members = @json($jsMembers);
             var t = @json($jsText);
-            var group = @json($groupName);
+            var templates = @json($templates);
+            var info = @json($placeholderInfo);
+            var blankTags = @json($blankTags);
+            var tplSelect = document.getElementById('sms-template');
             var live = {{ $live ? 'true' : 'false' }};
             var form = document.getElementById('sms-send');
             var box = document.getElementById('sms-message');
@@ -152,18 +167,59 @@
 
             function audience() { return (form.querySelector('.js-aud:checked') || {}).value || 'all'; }
 
+            function template() {
+                return templates.find(function (x) { return x.key === tplSelect.value; }) || null;
+            }
+            function family() { var tp = template(); return tp ? tp.family : 'fee'; }
+
             function recipients() {
-                var a = audience();
-                if (a === 'chosen') return checks.filter(function (c) { return c.checked; }).map(function (c) { return byId[c.value]; });
-                return members.filter(function (m) { return m.ok && (a === 'all' || m.owes); });
+                var a = audience(), fam = family();
+                var list = a === 'chosen'
+                    ? checks.filter(function (c) { return c.checked; }).map(function (c) { return byId[c.value]; })
+                    : members.filter(function (m) { return m.ok && (a === 'all' || (a === 'arrears' && m.owes) || (a === 'loans' && m.loan)); });
+                // A loan template skips members without a running loan.
+                return fam === 'loan' ? list.filter(function (m) { return m.loan; }) : list;
             }
 
             function render(text, m) {
-                return text.replace(/\{name\}/g, m ? m.name : '')
-                    .replace(/\{group\}/g, group)
-                    .replace(/\{total\}/g, m ? m.owed : '0')
-                    .replace(/[ \t]+/g, ' ').trim();
+                var vals = m ? (m.v[family()] || {}) : {};
+                return text.replace(/\{(\w+)\}/g, function (all, key) {
+                    return Object.prototype.hasOwnProperty.call(vals, key) ? vals[key] : all;
+                }).replace(/[ \t]+/g, ' ').trim();
             }
+
+            function renderTags() {
+                var tp = template(), box2 = document.getElementById('sms-tags');
+                box2.innerHTML = '';
+                (tp ? tp.tags : blankTags).forEach(function (key) {
+                    var b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'sms-tag';
+                    b.textContent = '{' + key + '}';
+                    b.title = info[key] || '';
+                    b.addEventListener('click', function () {
+                        var s = box.selectionStart, e = box.selectionEnd, v = '{' + key + '}';
+                        box.value = box.value.slice(0, s) + v + box.value.slice(e);
+                        box.focus();
+                        box.selectionStart = box.selectionEnd = s + v.length;
+                        update();
+                    });
+                    box2.appendChild(b);
+                });
+                document.getElementById('sms-loan-note').hidden = family() !== 'loan';
+            }
+
+            tplSelect.addEventListener('change', function () {
+                var tp = template();
+                if (tp) {
+                    box.value = tp.body;
+                    // Sensible audience for the template
+                    var want = tp.family === 'loan' ? 'loans' : (['contribution_overdue', 'arrears_summary', 'penalty_added'].indexOf(tp.key) !== -1 ? 'arrears' : null);
+                    if (want && audience() !== 'chosen') form.querySelector('.js-aud[value="' + want + '"]').checked = true;
+                }
+                renderTags();
+                update();
+            });
 
             function parts(n) { return n <= 160 ? 1 : Math.ceil(n / 153); }
 
@@ -201,15 +257,7 @@
                 });
             });
 
-            document.querySelectorAll('.js-tag').forEach(function (tag) {
-                tag.addEventListener('click', function () {
-                    var s = box.selectionStart, e = box.selectionEnd, v = tag.dataset.tag;
-                    box.value = box.value.slice(0, s) + v + box.value.slice(e);
-                    box.focus();
-                    box.selectionStart = box.selectionEnd = s + v.length;
-                    update();
-                });
-            });
+            renderTags();
 
             form.addEventListener('submit', function (ev) {
                 var n = document.getElementById('sum-people').textContent;

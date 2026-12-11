@@ -50,6 +50,12 @@ class SmsTemplate extends Model
             ['name', 'group', 'amount', 'due_date', 'balance'],
             'Habari {name}, rejesho la mkopo la TZS {amount} la tarehe {due_date} halijalipwa. Tafadhali lipa haraka kuepuka adhabu. {group}',
         ],
+        'loan_given' => [
+            'Loan given',
+            'Straight away, when a loan is recorded for a member',
+            ['name', 'group', 'amount', 'date', 'interest', 'repay', 'due_date'],
+            'Habari {name}, umepokea mkopo wa TZS {amount} tarehe {date}. Utarejesha TZS {repay} kabla ya {due_date}. {group}',
+        ],
         'penalty_added' => [
             'New penalty',
             'In the morning run after a penalty is charged (one message a day)',
@@ -69,6 +75,9 @@ class SmsTemplate extends Model
         'due_date' => ['Due date', '10/12/2026'],
         'penalty' => ['Penalty amount', '2,000'],
         'reason' => ['Why the penalty was charged', 'kuchelewa mchango wa Novemba 2026'],
+        'date' => ['Date the loan was given', '05/12/2026'],
+        'interest' => ['Loan interest', '20,000'],
+        'repay' => ['Total to repay (loan + interest)', '220,000'],
     ];
 
     protected $table = 'sms_templates';

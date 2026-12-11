@@ -11,6 +11,9 @@ use App\Services\LoanEligibility;
 use App\Services\LoanOverviewService;
 use App\Services\LoanService;
 use App\Services\MemberArrears;
+use App\Services\Sms\SmsSender;
+use App\Models\Setting;
+use App\Models\SmsTemplate;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -139,6 +142,7 @@ class LoanController extends Controller
         );
 
         $loan->load(['member', 'installments', 'disbursementPaymentMethod']);
+        $this->notifyLoanGiven($loan);
 
         // Back to the form with a "Loan given" summary, ready for the next one.
         return redirect()->route('loans.create')->with('loan_given', [
@@ -238,6 +242,38 @@ class LoanController extends Controller
      * @param  array<int, array{number: int, due_date: CarbonImmutable, principal: float, interest: float, amount: float}>  $rows
      * @return array<int, array<string, mixed>>
      */
+    /**
+     * SMS the member that the loan was given: amount, date, total to repay and due date.
+     * Uses the "Loan given" template (SMS > Reminders), and never blocks recording the loan.
+     */
+    private function notifyLoanGiven(Loan $loan): void
+    {
+        try {
+            $template = SmsTemplate::for('loan_given');
+            if (! $template || ! $template->enabled || ! $loan->member) {
+                return;
+            }
+
+            $interest = (float) $loan->installments->sum('interest');
+            $repay = (float) $loan->installments->sum('amount');
+            $due = $loan->installments->sortBy('due_date')->last()?->due_date;
+
+            $text = $template->render([
+                'name' => $loan->member->name,
+                'group' => Setting::where('name', 'group_name')->value('value') ?: 'Kikundi',
+                'amount' => formatAmount($loan->effectiveAmount()),
+                'date' => optional($loan->disbursed_on)->format('d/m/Y') ?? now('Africa/Dar_es_Salaam')->format('d/m/Y'),
+                'interest' => formatAmount($interest),
+                'repay' => formatAmount($repay),
+                'due_date' => $due?->format('d/m/Y') ?? '',
+            ]);
+
+            app(SmsSender::class)->sendToMember($loan->member, $text, 'loan_given', "loan:{$loan->id}:given");
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
     private function serializeInstallments(array $rows): array
     {
         return array_map(fn ($row) => [

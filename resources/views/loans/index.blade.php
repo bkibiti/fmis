@@ -47,6 +47,7 @@
             @endforeach
         </select>
     </form>
+    <a href="{{ route('loans.details') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-list-columns-reverse"></i> {{ __('Loan details') }}</a>
     @can('Manage Loans')
         <a href="{{ route('loans.create') }}" class="btn btn-success btn-sm"><i class="bi bi-plus-lg"></i> Record loan</a>
     @endcan
@@ -114,14 +115,23 @@
                     $dueSoon = ! $isOverdue && $nextInstallment && $nextInstallment->due_date->toDateString() <= $weekAhead;
                     [$chipKind, $chipText] = $isOverdue ? ['late', __('Overdue')] : ($dueSoon ? ['due', __('Due soon')] : ['ok', __('On track')]);
                 @endphp
-                <a href="{{ route('loans.show', $loan) }}" class="ff-loan">
+                <div class="ff-loan position-relative">
                     <div class="ff-loan__top">
                         <span class="ff-avatar">{{ initials($loan->member->name) }}</span>
                         <div class="ff-row__main">
-                            <div class="ff-row__title">{{ $loan->member->name }}</div>
+                            <a href="{{ route('loans.show', $loan) }}" class="ff-row__title d-block stretched-link text-reset text-decoration-none">{{ $loan->member->name }}</a>
                             <div class="ff-row__sub">{{ $loan->loanType->name }} · {{ formatAmount($loan->effectiveAmount()) }}@if ($loan->disbursed_on) · {{ $loan->disbursed_on->translatedFormat('j M Y') }}@endif</div>
                         </div>
                         <span class="ff-chip ff-chip--{{ $chipKind }}">{{ $chipText }}</span>
+                        @can('Manage Loans')
+                            @if ($loan->payments_count === 0)
+                                <form method="POST" action="{{ route('loans.destroy', $loan) }}" class="position-relative" style="z-index: 2;" onsubmit="return confirm('Delete this loan and its schedule? This cannot be undone.');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-link text-danger p-0" title="Delete loan"><i class="bi bi-trash"></i></button>
+                                </form>
+                            @endif
+                        @endcan
                     </div>
                     <div class="ff-progress ff-progress--navy"><div style="width: {{ $pct }}%"></div></div>
                     <div class="ff-loan__foot">
@@ -133,7 +143,7 @@
                             </span>
                         @endif
                     </div>
-                </a>
+                </div>
             @empty
                 <p class="ff-empty mb-0">{{ __('No active loans.') }}</p>
             @endforelse
@@ -143,14 +153,23 @@
             <details class="ff-completed mt-3">
                 <summary>{{ __('Fully repaid loans') }} ({{ $completedLoans->count() }})</summary>
                 @foreach ($completedLoans as $loan)
-                    <a href="{{ route('loans.show', $loan) }}" class="ff-row">
+                    <div class="ff-row position-relative">
                         <span class="ff-avatar ff-avatar--ok"><i class="bi bi-check2" aria-hidden="true"></i></span>
                         <div class="ff-row__main">
-                            <div class="ff-row__title">{{ $loan->member->name }}</div>
+                            <a href="{{ route('loans.show', $loan) }}" class="ff-row__title d-block stretched-link text-reset text-decoration-none">{{ $loan->member->name }}</a>
                             <div class="ff-row__sub">{{ $loan->loanType->name }} · {{ formatAmount($loan->effectiveAmount()) }}@if ($loan->disbursed_on) · {{ $loan->disbursed_on->translatedFormat('M Y') }}@endif</div>
                         </div>
+                        @can('Manage Loans')
+                            @if ($loan->payments_count === 0)
+                                <form method="POST" action="{{ route('loans.destroy', $loan) }}" class="position-relative" style="z-index: 2;" onsubmit="return confirm('Delete this loan and its schedule? This cannot be undone.');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-link text-danger p-0" title="Delete loan"><i class="bi bi-trash"></i></button>
+                                </form>
+                            @endif
+                        @endcan
                         <i class="bi bi-chevron-right ff-list__chev" aria-hidden="true"></i>
-                    </a>
+                    </div>
                 @endforeach
             </details>
         @endif

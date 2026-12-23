@@ -11,6 +11,7 @@ use App\Http\Controllers\FineTypeController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\LoanTypeController;
+use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberFineController;
 use App\Http\Controllers\MemberLoginController;
@@ -24,6 +25,7 @@ use App\Http\Controllers\PaymentTypeController;
 use App\Http\Controllers\ReminderController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\RoleController;
+use App\Http\Controllers\ShareController;
 use App\Http\Controllers\SmsController;
 use App\Http\Controllers\SmsSendController;
 use App\Http\Controllers\SmsTemplateController;
@@ -43,7 +45,7 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
 
     Route::get('/home', [HomeController::class, 'index'])->name('home');
     Route::get('/more', [HomeController::class, 'more'])->name('more');
-    Route::post('/language/{locale}', [\App\Http\Controllers\LocaleController::class, 'switch'])->name('locale.switch');
+    Route::post('/language/{locale}', [LocaleController::class, 'switch'])->name('locale.switch');
 
     // Forced password change (temporary passwords from member-login creation/reset)
     Route::get('account/force-password', [AccountController::class, 'forcePasswordForm'])->name('account.force-password');
@@ -118,12 +120,13 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
     Route::get('loans/create', [LoanController::class, 'create'])->name('loans.create')->middleware('can:Manage Loans');
     Route::post('loans', [LoanController::class, 'store'])->name('loans.store')->middleware('can:Manage Loans');
     Route::get('loans/preview', [LoanController::class, 'preview'])->name('loans.preview')->middleware('can:Manage Loans');
+    Route::get('loans/details', [LoanController::class, 'details'])->name('loans.details')->middleware('can:View Loans');
     Route::get('loans/{loan}', [LoanController::class, 'show'])->name('loans.show')->middleware('can:View Loans');
     Route::put('loans/{loan}/disbursement-date', [LoanController::class, 'updateDisbursementDate'])->name('loans.disbursement-date')->middleware('can:Manage Loans');
     Route::delete('loans/{loan}', [LoanController::class, 'destroy'])->name('loans.destroy')->middleware('can:Manage Loans');
 
     // Contributions: register + payments
-    Route::get('shares', [\App\Http\Controllers\ShareController::class, 'index'])->name('shares.index')->middleware('can:View Shares');
+    Route::get('shares', [ShareController::class, 'index'])->name('shares.index')->middleware('can:View Shares');
 
     Route::get('contributions/register', [ContributionController::class, 'register'])->name('contributions.register')->middleware('can:View Contributions');
 

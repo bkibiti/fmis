@@ -6,14 +6,15 @@ use App\Models\Loan;
 use App\Models\LoanType;
 use App\Models\Member;
 use App\Models\PaymentMethod;
+use App\Models\Setting;
+use App\Models\SmsTemplate;
 use App\Services\LoanCalculator;
 use App\Services\LoanEligibility;
 use App\Services\LoanOverviewService;
 use App\Services\LoanService;
 use App\Services\MemberArrears;
 use App\Services\Sms\SmsSender;
-use App\Models\Setting;
-use App\Models\SmsTemplate;
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -39,6 +40,7 @@ class LoanController extends Controller
 
         $loans = Loan::query()
             ->with(['member', 'loanType', 'installments', 'penalties'])
+            ->withCount('payments')
             ->when($memberId, fn ($q) => $q->where('member_id', $memberId))
             ->when($loanTypeId, fn ($q) => $q->where('loan_type_id', $loanTypeId))
             ->orderByDesc('id')
@@ -84,6 +86,100 @@ class LoanController extends Controller
             'activeLoans' => $grouped['overdue']->concat($grouped['active'])->values(),
             'completedLoans' => $grouped['completed']->values(),
         ]);
+    }
+
+    /**
+     * Every loan with its status and money figures: interest charged and paid, penalties, what was paid and what is still owed.
+     */
+    public function details(Request $request): View
+    {
+        $status = $request->query('status', 'all');
+        $status = $status === 'all' || array_key_exists($status, self::TABS) ? $status : 'all';
+        $year = $request->query('year', 'all');
+        $year = $year === 'all' ? null : (int) $year;
+        $today = now()->toDateString();
+
+        $loans = Loan::query()
+            ->with(['member', 'loanType', 'installments', 'penalties'])
+            ->withSum('payments', 'amount')
+            ->orderByDesc('disbursed_on')
+            ->orderByDesc('id')
+            ->get();
+
+        $years = $loans->pluck('disbursed_on')->filter()->map(fn ($date) => $date->year)->unique()->sortDesc()->values();
+
+        $rows = $loans
+            ->filter(fn (Loan $loan) => $year === null || $loan->disbursed_on?->year === $year)
+            ->map(fn (Loan $loan) => $this->detailsRow($loan, $today))
+            ->values();
+
+        $counts = ['all' => $rows->count()] + array_map(fn ($label) => 0, self::TABS);
+        foreach ($rows as $row) {
+            $counts[$row['status']]++;
+        }
+
+        if ($status !== 'all') {
+            $rows = $rows->where('status', $status)->values();
+        }
+
+        $totals = [];
+        foreach (['amount', 'interest', 'interest_paid', 'principal_paid', 'penalties', 'penalties_paid', 'penalties_unpaid', 'paid', 'outstanding'] as $key) {
+            $totals[$key] = (float) $rows->sum($key);
+        }
+
+        return view('loans.details', [
+            'tabs' => self::TABS,
+            'status' => $status,
+            'year' => $year,
+            'years' => $years,
+            'rows' => $rows,
+            'counts' => $counts,
+            'totals' => $totals,
+        ]);
+    }
+
+    /**
+     * Inside an installment, money received counts as interest first, then principal (same rule as the loans overview).
+     *
+     * @return array{loan: Loan, status: string, due_date: ?Carbon, late_since: ?Carbon, days_late: int, amount: float, interest: float, interest_paid: float, principal_paid: float, penalties: float, penalties_paid: float, penalties_unpaid: float, penalty_days: int, paid: float, outstanding: float, repaid_percent: int}
+     */
+    private function detailsRow(Loan $loan, string $today): array
+    {
+        $interest = 0.0;
+        $interestPaid = 0.0;
+        $principalPaid = 0.0;
+
+        foreach ($loan->installments as $installment) {
+            $paid = (float) $installment->amount_paid;
+            $interestPart = min($paid, (float) $installment->interest);
+            $interest += (float) $installment->interest;
+            $interestPaid += $interestPart;
+            $principalPaid += min((float) $installment->principal, $paid - $interestPart);
+        }
+
+        $lateSince = $loan->status === Loan::STATUS_DISBURSED
+            ? $loan->installments->sortBy('number')->first(fn ($i) => $i->balance() > 0 && $i->due_date->toDateString() < $today)?->due_date
+            : null;
+        $totalPayable = (float) $loan->installments->sum('amount');
+
+        return [
+            'loan' => $loan,
+            'status' => $this->tabFor($loan, $today),
+            'due_date' => $loan->installments->sortBy('number')->last()?->due_date,
+            'late_since' => $lateSince,
+            'days_late' => $lateSince ? (int) $lateSince->diffInDays(now()->startOfDay()) : 0,
+            'amount' => $loan->effectiveAmount(),
+            'interest' => $interest,
+            'interest_paid' => $interestPaid,
+            'principal_paid' => $principalPaid,
+            'penalties' => (float) $loan->penalties->sum('amount'),
+            'penalties_paid' => (float) $loan->penalties->sum('amount_paid'),
+            'penalties_unpaid' => (float) $loan->penalties->sum(fn ($p) => $p->balance()),
+            'penalty_days' => $loan->penalties->count(),
+            'paid' => (float) $loan->payments_sum_amount,
+            'outstanding' => $loan->outstandingBalance(),
+            'repaid_percent' => $totalPayable > 0 ? (int) min(100, round((float) $loan->installments->sum('amount_paid') / $totalPayable * 100)) : 0,
+        ];
     }
 
     /**

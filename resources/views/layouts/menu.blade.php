@@ -91,11 +91,25 @@
 @endcan
 
 @can('View Loans')
-    <li class="nav-item">
-        <a href="{{ route('loans.index') }}" class="nav-link {{ $loansActive ? 'active' : '' }}">
+    <li class="nav-item {{ $loansActive ? 'menu-open' : '' }}">
+        <a href="#" class="nav-link {{ $loansActive ? 'active' : '' }}">
             <i class="nav-icon bi bi-cash-coin"></i>
-            <p>{{ __('Loans') }}</p>
+            <p>{{ __('Loans') }} <i class="nav-arrow bi bi-chevron-right"></i></p>
         </a>
+        <ul class="nav nav-treeview">
+            <li class="nav-item">
+                <a href="{{ route('loans.index') }}" class="nav-link {{ $loansActive && ! request()->routeIs('loans.details') ? 'active' : '' }}">
+                    <i class="nav-icon bi bi-circle"></i>
+                    <p>{{ __('Overview') }}</p>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a href="{{ route('loans.details') }}" class="nav-link {{ request()->routeIs('loans.details') ? 'active' : '' }}">
+                    <i class="nav-icon bi bi-circle"></i>
+                    <p>{{ __('Loan details') }}</p>
+                </a>
+            </li>
+        </ul>
     </li>
 @endcan
 

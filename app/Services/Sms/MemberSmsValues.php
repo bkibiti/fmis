@@ -24,13 +24,11 @@ use Carbon\CarbonImmutable;
 class MemberSmsValues
 {
     /** Templates that are about a loan: they use the "loan" set. */
-    public const LOAN_TEMPLATES = ['loan_due_soon', 'loan_overdue', 'loan_given'];
+    public const LOAN_TEMPLATES = ['loan_due_soon', 'loan_overdue', 'loan_still_unpaid', 'loan_given'];
 
     private const MONTHS = [1 => 'Januari', 'Februari', 'Machi', 'Aprili', 'Mei', 'Juni', 'Julai', 'Agosti', 'Septemba', 'Oktoba', 'Novemba', 'Desemba'];
 
-    public function __construct(private MemberArrears $arrears)
-    {
-    }
+    public function __construct(private MemberArrears $arrears) {}
 
     public static function familyFor(?string $templateKey): string
     {
@@ -80,12 +78,14 @@ class MemberSmsValues
             if ($l = $loans->get($member->id)) {
                 $next = $l->installments->sortBy('due_date')->first(fn ($i) => $i->balance() > 0);
                 $last = $l->installments->sortBy('due_date')->last();
+                $lateSince = $next && $next->due_date->toDateString() < $today->toDateString() ? $next->due_date : null;
                 $loan = [
                     'name' => $member->name,
                     'group' => $group,
                     'total' => $fee['total'],
                     'amount' => formatAmount($next ? $next->balance() : $l->outstandingBalance()),
                     'due_date' => ($next ?? $last)?->due_date->format('d/m/Y') ?? '',
+                    'days' => $lateSince ? (string) (int) CarbonImmutable::parse($lateSince->toDateString(), 'Africa/Dar_es_Salaam')->diffInDays($today->startOfDay()) : '0',
                     'balance' => formatAmount($l->outstandingBalance()),
                     'date' => optional($l->disbursed_on)->format('d/m/Y') ?? '',
                     'interest' => formatAmount((float) $l->installments->sum('interest')),

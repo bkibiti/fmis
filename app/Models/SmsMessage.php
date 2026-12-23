@@ -11,7 +11,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class SmsMessage extends Model
 {
     public const STATUS_SENT = 'sent';
+
     public const STATUS_FAILED = 'failed';
+
     public const STATUS_TEST = 'test';
 
     /** Why a message was sent => label shown in the log. */
@@ -24,6 +26,7 @@ class SmsMessage extends Model
         'arrears_summary' => 'Arrears summary',
         'loan_due_soon' => 'Loan installment due soon',
         'loan_overdue' => 'Loan overdue',
+        'loan_still_unpaid' => 'Loan still unpaid',
         'penalty_added' => 'New penalty',
         'loan_given' => 'Loan given',
     ];

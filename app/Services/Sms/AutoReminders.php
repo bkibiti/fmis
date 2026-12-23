@@ -12,8 +12,10 @@ use App\Models\MemberPenalty;
 use App\Models\Setting;
 use App\Models\SmsMessage;
 use App\Models\SmsTemplate;
+use App\Services\LoanLedger;
 use App\Services\MemberArrears;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * The automatic SMS, run once a day at the time set on SMS > Reminders (Tanzania time).
@@ -31,6 +33,7 @@ class AutoReminders
         'sms_days_before' => '3',
         'sms_days_after' => '1',
         'sms_summary_day' => '1',
+        'sms_unpaid_every' => '7',
         'sms_send_time' => '08:00',
     ];
 
@@ -47,13 +50,13 @@ class AutoReminders
         $time = self::settings()['sms_send_time'];
 
         return $now->format('H:i') >= $time
-            && \Illuminate\Support\Facades\Cache::get(self::LAST_RUN_KEY) !== $now->toDateString();
+            && Cache::get(self::LAST_RUN_KEY) !== $now->toDateString();
     }
 
     public static function markRun(?CarbonImmutable $now = null): void
     {
         $now ??= CarbonImmutable::now(self::TZ);
-        \Illuminate\Support\Facades\Cache::put(self::LAST_RUN_KEY, $now->toDateString(), now()->addDays(2));
+        Cache::put(self::LAST_RUN_KEY, $now->toDateString(), now()->addDays(2));
     }
 
     private const MONTHS = [1 => 'Januari', 'Februari', 'Machi', 'Aprili', 'Mei', 'Juni', 'Julai', 'Agosti', 'Septemba', 'Oktoba', 'Novemba', 'Desemba'];
@@ -73,9 +76,7 @@ class AutoReminders
     /** @var array<int, string> lines describing what would be sent, for --dry-run */
     private array $preview = [];
 
-    public function __construct(private SmsSender $sender, private MemberArrears $arrears)
-    {
-    }
+    public function __construct(private SmsSender $sender, private MemberArrears $arrears) {}
 
     /** @return array<string, string> */
     public static function settings(): array
@@ -104,7 +105,8 @@ class AutoReminders
 
         $this->group = Setting::where('name', 'group_name')->value('value') ?: 'Kikundi';
         $this->owing = $this->arrears->all();
-        $this->templates = SmsTemplate::query()->get()->keyBy('key')->all();
+        // for() creates any template added since the database was set up, so a new reminder runs without visiting its page first.
+        $this->templates = collect(array_keys(SmsTemplate::DEFAULTS))->mapWithKeys(fn ($key) => [$key => SmsTemplate::for($key)])->all();
 
         // Contributions
         $this->contributionDues($today->addDays($before), 'contribution_due_soon', 'soon');
@@ -119,6 +121,7 @@ class AutoReminders
         // Loans
         $this->loanInstallments($today->addDays($before), 'loan_due_soon', 'soon');
         $this->loanInstallments($today->subDays($after), 'loan_overdue', 'late');
+        $this->loansStillUnpaid($today, min(30, max(1, (int) $settings['sms_unpaid_every'])));
 
         // Penalties and fines charged yesterday (one message per member)
         $this->penalties($today->subDay());
@@ -176,6 +179,41 @@ class AutoReminders
                 'amount' => formatAmount($inst->balance()),
                 'due_date' => $inst->due_date->format('d/m/Y'),
                 'balance' => formatAmount($inst->loan->outstandingBalance()),
+            ]);
+        }
+    }
+
+    /**
+     * Every $every days a repayment stays late (with 7: day 7, 14, 21...), counted from the oldest unpaid due date.
+     * Never while the daily penalty SMS are still going out (up to the day after the last penalty day).
+     */
+    private function loansStillUnpaid(CarbonImmutable $today, int $every): void
+    {
+        if (! $this->enabled('loan_still_unpaid')) {
+            return;
+        }
+
+        $todayStr = $today->toDateString();
+        $loans = Loan::with(['member', 'installments', 'penalties'])->where('status', Loan::STATUS_DISBURSED)->get();
+
+        foreach ($loans as $loan) {
+            $late = $loan->installments->filter(fn (LoanInstallment $i) => $i->balance() > 0 && $i->due_date->toDateString() < $todayStr);
+            $oldest = $late->sortBy(fn (LoanInstallment $i) => $i->due_date->toDateString())->first();
+
+            if ($oldest === null) {
+                continue;
+            }
+
+            $days = (int) CarbonImmutable::parse($oldest->due_date->toDateString(), self::TZ)->diffInDays($today);
+            if ($days <= LoanLedger::PENALTY_DAYS + 1 || $days % $every !== 0) {
+                continue;
+            }
+
+            $this->deliver('loan_still_unpaid', $loan->member, "loan:{$loan->id}:unpaid:{$todayStr}", [
+                'amount' => formatAmount($late->sum(fn (LoanInstallment $i) => $i->balance()) + $loan->penalties->sum(fn (LoanPenalty $p) => $p->balance())),
+                'due_date' => $oldest->due_date->format('d/m/Y'),
+                'days' => $days,
+                'balance' => formatAmount($loan->outstandingBalance()),
             ]);
         }
     }

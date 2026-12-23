@@ -48,7 +48,13 @@ class SmsTemplate extends Model
             'Loan overdue',
             'The day after a missed loan installment, to the borrower',
             ['name', 'group', 'amount', 'due_date', 'balance'],
-            'Habari {name}, rejesho la mkopo la TZS {amount} la tarehe {due_date} halijalipwa. Tafadhali lipa haraka kuepuka adhabu. {group}',
+            'Habari {name}, rejesho la mkopo la TZS {amount} la tarehe {due_date} halijalipwa, hivyo adhabu imeanza kutozwa. Tafadhali lipa haraka ili kupunguza adhabu. Salio la mkopo: TZS {balance}. {group}',
+        ],
+        'loan_still_unpaid' => [
+            'Loan still unpaid',
+            'Again and again while a loan repayment stays unpaid, after the penalty days. How often is set under "When they go out" (7 = once a week)',
+            ['name', 'group', 'amount', 'due_date', 'days', 'balance'],
+            'Habari {name}, rejesho la mkopo la tarehe {due_date} bado halijalipwa (siku {days}). Kiasi kilichochelewa ni TZS {amount}, na salio lote la mkopo ni TZS {balance}. Tafadhali lipa haraka. {group}',
         ],
         'loan_given' => [
             'Loan given',
@@ -73,6 +79,7 @@ class SmsTemplate extends Model
         'balance' => ['Amount still unpaid / loan balance', '10,000'],
         'total' => ['Everything the member owes now', '45,000'],
         'due_date' => ['Due date', '10/12/2026'],
+        'days' => ['Days late', '14'],
         'penalty' => ['Penalty amount', '2,000'],
         'reason' => ['Why the penalty was charged', 'kuchelewa mchango wa Novemba 2026'],
         'date' => ['Date the loan was given', '05/12/2026'],

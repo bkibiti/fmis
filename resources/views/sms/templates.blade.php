@@ -61,6 +61,10 @@
                     <span>{{ __('Arrears summary on day') }}</span>
                     <input type="number" name="sms_summary_day" class="form-control" min="1" max="28" required value="{{ old('sms_summary_day', $settings['sms_summary_day']) }}" @readonly(! $canEdit)>
                 </label>
+                <label>
+                    <span>{{ __('Unpaid loan reminder every (days)') }}</span>
+                    <input type="number" name="sms_unpaid_every" class="form-control" min="1" max="30" required value="{{ old('sms_unpaid_every', $settings['sms_unpaid_every']) }}" @readonly(! $canEdit)>
+                </label>
             </div>
             @if ($canEdit)
                 <div class="sms-tpl__actions">

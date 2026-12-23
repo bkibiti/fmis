@@ -601,5 +601,9 @@
     ":count day late|:count days late": "imechelewa siku :count|imechelewa siku :count",
     ":count day|:count days": "siku :count|siku :count",
     "unpaid :amount": "haijalipwa :amount",
-    "paid": "imelipwa"
+    "paid": "imelipwa",
+    "Loan still unpaid": "Mkopo bado haujalipwa",
+    "Days late": "Siku za kuchelewa",
+    "Again and again while a loan repayment stays unpaid, after the penalty days. How often is set under \"When they go out\" (7 = once a week)": "Hurudiwa rejesho likiendelea kutolipwa, baada ya siku za adhabu. Mara ngapi huwekwa kwenye \"Vinatumwa lini\" (7 = kila wiki)",
+    "Unpaid loan reminder every (days)": "Kumbusho la mkopo usiolipwa kila (siku)"
 }

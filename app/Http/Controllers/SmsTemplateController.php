@@ -51,6 +51,7 @@ class SmsTemplateController extends Controller
             'sms_days_before' => ['required', 'integer', 'min:1', 'max:14'],
             'sms_days_after' => ['required', 'integer', 'min:1', 'max:14'],
             'sms_summary_day' => ['required', 'integer', 'min:1', 'max:28'],
+            'sms_unpaid_every' => ['required', 'integer', 'min:1', 'max:30'],
             'sms_send_time' => ['required', 'date_format:H:i'],
         ]);
         $data['sms_auto'] = $request->boolean('sms_auto') ? '1' : '0';

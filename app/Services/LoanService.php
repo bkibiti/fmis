@@ -10,6 +10,7 @@ use App\Models\Payment;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -135,6 +136,13 @@ class LoanService
                 $payment->loan_id = null;
                 $payment->save();
             });
+
+            // Removed here rather than left to ON DELETE CASCADE: the live database was not built from migrations.
+            foreach (['loan_penalties', 'loan_installments', 'loan_status_histories', 'loan_guarantors'] as $table) {
+                if (Schema::hasTable($table)) {
+                    DB::table($table)->where('loan_id', $loan->id)->delete();
+                }
+            }
 
             $loan->delete();
         });

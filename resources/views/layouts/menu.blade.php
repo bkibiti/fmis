@@ -2,7 +2,7 @@
     $membersActive = request()->routeIs('members.*');
     $expensesActive = request()->routeIs('expense.*');
     $usersActive = request()->routeIs('roles.*', 'users.*');
-    $mastersActive = request()->routeIs('expense-categories.*', 'reminders.*', 'contribution-settings.*', 'payment-methods.*', 'payment-types.*', 'loan-types.*');
+    $mastersActive = request()->routeIs('expense-categories.*', 'reminders.*', 'contribution-settings.*', 'payment-methods.*', 'payment-types.*', 'loan-types.*', 'configurations.*');
     $contributionsActive = request()->routeIs('contributions.*');
     $loansActive = request()->routeIs('loans.*');
     $accountActive = request()->routeIs('account.*');
@@ -42,12 +42,6 @@
                 <a href="{{ route('account.loans.index') }}" class="nav-link {{ request()->routeIs('account.loans.*') ? 'active' : '' }}">
                     <i class="nav-icon bi bi-circle"></i>
                     <p>{{ __('My Loans') }}</p>
-                </a>
-            </li>
-            <li class="nav-item">
-                <a href="{{ route('account.profile') }}" class="nav-link {{ request()->routeIs('account.profile') ? 'active' : '' }}">
-                    <i class="nav-icon bi bi-circle"></i>
-                    <p>{{ __('My Profile') }}</p>
                 </a>
             </li>
         </ul>
@@ -203,7 +197,7 @@
     </li>
 @endcan
 
-@canany(['View User Management', 'View Users', 'Manage Users', 'View Roles', 'Manage Roles'])
+@canany(['View Users', 'Manage Users', 'View Roles', 'Manage Roles'])
     <li class="nav-item {{ $usersActive ? 'menu-open' : '' }}">
         <a href="#" class="nav-link {{ $usersActive ? 'active' : '' }}">
             <i class="nav-icon bi bi-person-gear"></i>
@@ -230,7 +224,7 @@
     </li>
 @endcanany
 
-@canany(['View Masters', 'View Expense Categories', 'Manage Expense Categories', 'View Reminders', 'View Contribution Settings', 'View Payment Methods', 'View Payment Types', 'View Loan Types', 'View Fine Types'])
+@canany(['View Expense Categories', 'Manage Expense Categories', 'View Reminders', 'View Contribution Settings', 'View Payment Methods', 'View Payment Types', 'View Loan Types', 'View Fine Types', 'View Settings'])
     <li class="nav-item {{ $mastersActive ? 'menu-open' : '' }}">
         <a href="#" class="nav-link {{ $mastersActive ? 'active' : '' }}">
             <i class="nav-icon bi bi-list-ul"></i>
@@ -301,15 +295,14 @@
                     </a>
                 </li>
             @endcan
+            @can('View Settings')
+                <li class="nav-item">
+                    <a href="{{ route('configurations.index') }}" class="nav-link {{ request()->routeIs('configurations.*') ? 'active' : '' }}">
+                        <i class="nav-icon bi bi-circle"></i>
+                        <p>{{ __('Settings') }}</p>
+                    </a>
+                </li>
+            @endcan
         </ul>
     </li>
 @endcanany
-
-@can('View Settings')
-    <li class="nav-item">
-        <a href="{{ route('configurations.index') }}" class="nav-link {{ request()->routeIs('configurations.*') ? 'active' : '' }}">
-            <i class="nav-icon bi bi-gear"></i>
-            <p>{{ __('Settings') }}</p>
-        </a>
-    </li>
-@endcan

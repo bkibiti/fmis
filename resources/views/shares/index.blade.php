@@ -35,7 +35,7 @@
                     @endforeach
                 </select>
             </form>
-            @can('Record Payments')
+            @can('Manage Shares')
                 <a href="{{ route('contributions.payments.create', ['type' => 'shares']) }}" class="sd-btn sd-btn--primary d-none d-md-inline-flex"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{ __('Buy shares') }}</a>
             @endcan
             @can('View Settings')
@@ -80,7 +80,7 @@
         </section>
     </div>
 
-    @can('Record Payments')
+    @can('Manage Shares')
         <a href="{{ route('contributions.payments.create', ['type' => 'shares']) }}" class="ff-btn ff-btn--accent w-100 d-md-none sh-buy"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{ __('Buy shares') }}</a>
     @endcan
 

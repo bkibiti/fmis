@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\ShareService;
 use App\Models\Loan;
 use App\Models\Member;
 use App\Models\Payment;
@@ -11,6 +10,7 @@ use App\Models\PaymentType;
 use App\Services\ContributionLedger;
 use App\Services\LoanLedger;
 use App\Services\PenaltyPaymentSplitter;
+use App\Services\ShareService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -239,6 +239,8 @@ class PaymentController extends Controller
         // Shares are bought whole: the amount must be a multiple of the share price. The number
         // bought is stored on the payment, so a later price change never alters it.
         if ($paymentType->isShares()) {
+            abort_if(! $request->user()->can('Manage Shares'), 403);
+
             $price = app(ShareService::class)->price();
             $amount = (float) $data['amount'];
             $shares = (int) floor($amount / $price + 0.000001);

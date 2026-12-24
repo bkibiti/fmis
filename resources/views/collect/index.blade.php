@@ -146,7 +146,7 @@
                         <b>{{ $row['member']->name }}</b><br>
                         <span class="cl-sub">{{ $held > 0 ? __('Has :count shares', ['count' => number_format($held)]) : __('No shares yet') }}</span>
                     </span>
-                    @can('Record Payments')
+                    @can('Manage Shares')
                         <button type="button" class="cl-btn cl-btn-p" data-record-shares="{{ $row['member']->id }}">{{ __('Buy') }}</button>
                     @endcan
                 </div>

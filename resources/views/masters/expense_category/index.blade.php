@@ -12,7 +12,9 @@
             <div class="card-header">
                 <h3 class="card-title">Expense Categories</h3>
                 <div class="card-tools">
-                    <button class="btn btn-primary btn-sm" data-bs-toggle="modal" title="Add Category" data-bs-target="#create"><i class="bi bi-plus-lg"></i> Add Category</button>
+                    @can('Manage Expense Categories')
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" title="Add Category" data-bs-target="#create"><i class="bi bi-plus-lg"></i> Add Category</button>
+                    @endcan
                 </div>
             </div>
             <div class="card-body">
@@ -31,23 +33,25 @@
                                     @foreach($expense_categories as $category)
                                         <td>{{$category->name}}</td>
                                         <td>
-                                            <a href="#">
-                                                <button class="btn btn-sm btn-info"
-                                                        data-id="{{$category->id}}"
-                                                        data-name="{{$category->name}}"
-                                                        type="button"
-                                                        data-bs-toggle="modal" data-bs-target="#edit">Edit
-                                                </button>
-                                            </a>
-                                            <a href="#">
-                                                <button class="btn btn-sm btn-danger"
-                                                        data-id="{{$category->id}}"
-                                                        data-name="{{$category->name}}" type="button"
-                                                        data-bs-toggle="modal"
-                                                        data-bs-target="#delete">
-                                                    Delete
-                                                </button>
-                                            </a>
+                                            @can('Manage Expense Categories')
+                                                <a href="#">
+                                                    <button class="btn btn-sm btn-info"
+                                                            data-id="{{$category->id}}"
+                                                            data-name="{{$category->name}}"
+                                                            type="button"
+                                                            data-bs-toggle="modal" data-bs-target="#edit">Edit
+                                                    </button>
+                                                </a>
+                                                <a href="#">
+                                                    <button class="btn btn-sm btn-danger"
+                                                            data-id="{{$category->id}}"
+                                                            data-name="{{$category->name}}" type="button"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#delete">
+                                                        Delete
+                                                    </button>
+                                                </a>
+                                            @endcan
                                         </td>
                                 </tr>
                                 @endforeach

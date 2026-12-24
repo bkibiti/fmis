@@ -16,7 +16,6 @@ use App\Http\Controllers\MemberController;
 use App\Http\Controllers\MemberFineController;
 use App\Http\Controllers\MemberLoginController;
 use App\Http\Controllers\MyLoanController;
-use App\Http\Controllers\MyProfileController;
 use App\Http\Controllers\MyStatementController;
 use App\Http\Controllers\OtherIncomeController;
 use App\Http\Controllers\PaymentController;
@@ -58,10 +57,6 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
 
         Route::get('loans', [MyLoanController::class, 'index'])->name('loans.index');
         Route::get('loans/{loan}', [MyLoanController::class, 'show'])->name('loans.show');
-
-        Route::get('profile', [MyProfileController::class, 'edit'])->name('profile');
-        Route::put('profile', [MyProfileController::class, 'update'])->name('profile.update');
-        Route::post('profile/password', [MyProfileController::class, 'updatePassword'])->name('profile.password');
     });
 
     // Members (wanachama)
@@ -140,10 +135,16 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
     // Expense Categories routes
     Route::resource('masters/expense-categories', ExpenseCategoryController::class)->only([
         'index', 'store', 'update', 'destroy',
-    ])->middleware('can:View Expense Categories');
+    ])
+        ->middleware('can:View Expense Categories')
+        ->middlewareFor(['store', 'update', 'destroy'], 'can:Manage Expense Categories');
 
     // reminder routes
-    Route::resource('reminders', ReminderController::class)->middleware('can:View Reminders');
+    Route::resource('reminders', ReminderController::class)
+        ->middleware('can:View Reminders')
+        ->middlewareFor('store', 'can:Add Reminders')
+        ->middlewareFor('update', 'can:Edit Reminders')
+        ->middlewareFor('destroy', 'can:Delete Reminders');
 
     // Collect: quick entry of monthly fees and loan repayments (phone-first)
     Route::get('collect', [CollectController::class, 'index'])->name('collect.index')->middleware('can:Record Payments');
@@ -172,12 +173,12 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
     Route::get('reports/report', [ReportController::class, 'getReport'])->name('reports.getreport')->middleware('can:View Reports');
 
     /* expense routes */
-    Route::get('expense-management/expenses', [ExpenseController::class, 'index'])->name('expense.index');
-    Route::get('expense-management/record', [ExpenseController::class, 'create'])->name('expense.create');
-    Route::post('expense-management/expenses', [ExpenseController::class, 'store'])->name('expense.store');
-    Route::post('expense-management/expense-update', [ExpenseController::class, 'update'])->name('expense.update');
-    Route::delete('expense-management/expense-delete', [ExpenseController::class, 'destroy'])->name('expense.destroy');
-    Route::get('expense-management/expense-search', [ExpenseController::class, 'search'])->name('expense.search');
+    Route::get('expense-management/expenses', [ExpenseController::class, 'index'])->name('expense.index')->middleware('can:View Expenses');
+    Route::get('expense-management/record', [ExpenseController::class, 'create'])->name('expense.create')->middleware('can:Add Expenses');
+    Route::post('expense-management/expenses', [ExpenseController::class, 'store'])->name('expense.store')->middleware('can:Add Expenses');
+    Route::post('expense-management/expense-update', [ExpenseController::class, 'update'])->name('expense.update')->middleware('can:Edit Expenses');
+    Route::delete('expense-management/expense-delete', [ExpenseController::class, 'destroy'])->name('expense.destroy')->middleware('can:Edit Expenses');
+    Route::get('expense-management/expense-search', [ExpenseController::class, 'search'])->name('expense.search')->middleware('can:View Expenses');
 
     /* other income (group income not belonging to a member) */
     Route::get('other-income', [OtherIncomeController::class, 'index'])->name('other-income.index')->middleware('can:View Other Income');

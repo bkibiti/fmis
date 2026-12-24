@@ -5,7 +5,6 @@
             ['route' => 'home', 'active' => ['home'], 'icon' => 'bi-house', 'iconOn' => 'bi-house-fill', 'label' => __('Home')],
             ['route' => 'account.statement', 'active' => ['account.statement*'], 'icon' => 'bi-receipt', 'iconOn' => 'bi-receipt', 'label' => __('Statement')],
             ['route' => 'account.loans.index', 'active' => ['account.loans.*'], 'icon' => 'bi-cash-coin', 'iconOn' => 'bi-cash-coin', 'label' => __('My loans')],
-            ['route' => 'account.profile', 'active' => ['account.profile*', 'change-pass-form'], 'icon' => 'bi-person', 'iconOn' => 'bi-person-fill', 'label' => __('Profile')],
         ];
     } else {
         $user = auth()->user();

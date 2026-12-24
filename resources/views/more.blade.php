@@ -17,7 +17,6 @@
         'My account' => $user->member ? [
             ['account.statement', 'bi-receipt', 'My statement', []],
             ['account.loans.index', 'bi-cash-coin', 'My loans', []],
-            ['account.profile', 'bi-person', 'My profile', []],
         ] : [],
         'Money' => [
             ['contributions.payments.index', 'bi-wallet2', 'Payments history', ['View Contributions']],

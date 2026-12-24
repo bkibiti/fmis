@@ -19,7 +19,7 @@ return new class extends Migration
             $table->date('start_date');
             $table->date('end_date');
             $table->integer('days_to_remind');
-            $table->string('status', 45);
+            $table->string('status', 45)->nullable()->default('On');
             $table->unsignedInteger('created_by')->nullable();
             $table->timestamps();
         });

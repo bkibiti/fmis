@@ -10,6 +10,10 @@
     <li class="breadcrumb-item active">Payments History</li>
 @endsection
 
+@php
+    $initials = fn ($name) => collect(preg_split('/\s+/', trim($name ?? '')))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
+@endphp
+
 @section("content")
 <div class="col-sm-12">
     <div class="card">
@@ -64,7 +68,7 @@
                 </div>
             </form>
 
-            <div class="table-responsive">
+            <div class="table-responsive d-none d-lg-block">
                 <table id="fixed-header" class="display table nowrap table-striped table-hover" style="width:100%" data-order='[[0, "desc"]]'>
                     <thead>
                         <tr>
@@ -72,9 +76,6 @@
                             <th>Member</th>
                             <th class="text-end">Amount</th>
                             <th>Type</th>
-                            <th>Method</th>
-                            <th>Reference</th>
-              
                             <th></th>
                         </tr>
                     </thead>
@@ -86,9 +87,6 @@
                                 <td><a href="{{ route('members.show', $payment->member_id) }}">{{ $payment->member?->name }}</a></td>
                                 <td class="text-end">{{ formatAmount($payment->amount) }}</td>
                                 <td>{{ $payment->paymentType?->name ?? '—' }}</td>
-                                <td>{{ $payment->paymentMethod?->name ?? '—' }}</td>
-                                <td>{{ $payment->reference ?: '—' }}</td>
-                     
                                 <td class="text-end" style="white-space: nowrap">
                                     @can('Manage Payments')
                                         <button type="button" class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#edit-payment"
@@ -110,6 +108,41 @@
                         @endforeach
                     </tbody>
                 </table>
+            </div>
+
+            {{-- Phone: one card per payment --}}
+            <div class="rg-list d-lg-none">
+                @forelse ($payments as $payment)
+                    <div class="rg-mcard">
+                        <div class="rg-mcard__top">
+                            <span class="rg-avatar" aria-hidden="true">{{ $initials($payment->member?->name) }}</span>
+                            <a href="{{ route('members.show', $payment->member_id) }}" class="rg-mcard__name">
+                                <strong>{{ $payment->member?->name }}</strong>
+                                <small>{{ $payment->paymentType?->name ?? '—' }} &middot; {{ $payment->paid_on->format('j M Y') }}</small>
+                            </a>
+                            <span class="fw-semibold">{{ formatAmount($payment->amount) }}</span>
+                        </div>
+                        @can('Manage Payments')
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#edit-payment"
+                                    data-action="{{ route('contributions.payments.update', $payment) }}"
+                                    data-member-id="{{ $payment->member_id }}"
+                                    data-payment-type-id="{{ $payment->payment_type_id }}" data-payment-method-id="{{ $payment->payment_method_id }}"
+                                    data-loan-id="{{ $payment->loan_id }}"
+                                    data-amount="{{ $payment->amount }}" data-paid-on="{{ $payment->paid_on->toDateString() }}"
+                                    data-reference="{{ $payment->reference }}" data-notes="{{ $payment->notes }}">Edit</button>
+                                <form method="POST" action="{{ route('contributions.payments.destroy', $payment) }}"
+                                    onsubmit="return confirm('Delete this payment of TZS {{ formatAmount($payment->amount) }} for {{ addslashes($payment->member?->name) }}? The ledger will be rebuilt.');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+                                </form>
+                            </div>
+                        @endcan
+                    </div>
+                @empty
+                    <p class="rg-empty sd-muted mb-0">{{ __('No payments yet.') }}</p>
+                @endforelse
             </div>
         </div>
     </div>

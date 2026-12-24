@@ -30,8 +30,8 @@
                 $home,
                 $user->can('View Shares')
                     ? ['route' => 'shares.index', 'active' => ['shares.*'], 'icon' => 'bi-pie-chart', 'iconOn' => 'bi-pie-chart-fill', 'label' => __('Shares')] : null,
-                $user->can('View Contributions')
-                    ? ['route' => 'contributions.payments.index', 'active' => ['contributions.*'], 'icon' => 'bi-wallet2', 'iconOn' => 'bi-wallet-fill', 'label' => __('Payments')] : null,
+                $user->member
+                    ? ['route' => 'account.statement', 'active' => ['account.statement*'], 'icon' => 'bi-receipt', 'iconOn' => 'bi-receipt', 'label' => __('Statement')] : null,
                 $loans,
                 $more,
             ]));

@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Setting;
 use App\Models\SmsTemplate;
 use App\Services\Sms\AutoReminders;
+use App\Services\Sms\MshastraGateway;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -16,12 +16,21 @@ use Illuminate\View\View;
  */
 class SmsTemplateController extends Controller
 {
-    public function index(): View
+    public function index(Request $request, MshastraGateway $sms): View
     {
-        $templates = collect(array_keys(SmsTemplate::DEFAULTS))->map(fn ($key) => SmsTemplate::for($key));
+        $templates = collect(array_keys(SmsTemplate::DEFAULTS))->mapWithKeys(fn ($key) => [$key => SmsTemplate::for($key)]);
         $settings = AutoReminders::settings();
 
-        return view('sms.templates', compact('templates', 'settings'));
+        // Phones show the list or one reminder; bigger screens show both, starting with the first.
+        $editing = $templates->has($request->query('edit'));
+        $current = $templates[$editing ? $request->query('edit') : $templates->keys()->first()];
+
+        $samples = collect(SmsTemplate::PLACEHOLDERS)->map(fn ($p) => $p[1])->all();
+        $parts = $templates->map(fn (SmsTemplate $t) => MshastraGateway::segments($t->render($samples)));
+
+        $live = $sms->isLive();
+
+        return view('sms.templates', compact('templates', 'settings', 'editing', 'current', 'samples', 'parts', 'live'));
     }
 
     public function update(Request $request, string $key): RedirectResponse
@@ -30,19 +39,35 @@ class SmsTemplateController extends Controller
 
         $data = $request->validate([
             'body' => ['required', 'string', 'max:459'],
-            'enabled' => ['nullable', Rule::in(['1'])],
         ]);
 
         $template = SmsTemplate::for($key);
         $template->update([
             'body' => trim($request->boolean('reset') ? $template->defaultBody() : $data['body']),
-            'enabled' => $request->boolean('enabled'),
             'updated_by' => auth()->id(),
         ]);
 
         session()->flash('alert-success', __(':name saved.', ['name' => $template->name()]));
 
-        return redirect()->to(route('sms.templates').'#tpl-'.$key);
+        return redirect()->route('sms.templates', ['edit' => $key]);
+    }
+
+    /** Turn one reminder on or off, from its switch in the list or on its own page. */
+    public function toggle(Request $request, string $key): RedirectResponse
+    {
+        abort_unless(isset(SmsTemplate::DEFAULTS[$key]), 404);
+
+        $template = SmsTemplate::for($key);
+        $template->update([
+            'enabled' => $request->boolean('enabled'),
+            'updated_by' => auth()->id(),
+        ]);
+
+        session()->flash('alert-success', $template->enabled
+            ? __(':name is on.', ['name' => $template->name()])
+            : __(':name is off.', ['name' => $template->name()]));
+
+        return back();
     }
 
     public function settings(Request $request): RedirectResponse

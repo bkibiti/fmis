@@ -70,21 +70,28 @@ class SmsTemplate extends Model
         ],
     ];
 
-    /** Placeholder => [what it is, sample value for the preview] */
+    /** Section on the Reminders page => its templates, in order */
+    public const GROUPS = [
+        'Contributions' => ['contribution_due_soon', 'contribution_due_today', 'contribution_overdue'],
+        'Loans' => ['loan_due_soon', 'loan_overdue', 'loan_still_unpaid', 'loan_given'],
+        'Penalties and arrears' => ['penalty_added', 'arrears_summary'],
+    ];
+
+    /** Placeholder => [what it is, sample value for the preview, short label for its button] */
     public const PLACEHOLDERS = [
-        'name' => ['Member name', 'Amedeus Oiso'],
-        'group' => ['Group name', 'Family Friends'],
-        'month' => ['Contribution month', 'Desemba 2026'],
-        'amount' => ['Amount due', '15,000'],
-        'balance' => ['Amount still unpaid / loan balance', '10,000'],
-        'total' => ['Everything the member owes now', '45,000'],
-        'due_date' => ['Due date', '10/12/2026'],
-        'days' => ['Days late', '14'],
-        'penalty' => ['Penalty amount', '2,000'],
-        'reason' => ['Why the penalty was charged', 'kuchelewa mchango wa Novemba 2026'],
-        'date' => ['Date the loan was given', '05/12/2026'],
-        'interest' => ['Loan interest', '20,000'],
-        'repay' => ['Total to repay (loan + interest)', '220,000'],
+        'name' => ['Member name', 'Amedeus Oiso', 'Name'],
+        'group' => ['Group name', 'Family Friends', 'Group'],
+        'month' => ['Contribution month', 'Desemba 2026', 'Month'],
+        'amount' => ['Amount due', '15,000', 'Amount'],
+        'balance' => ['Amount still unpaid / loan balance', '10,000', 'Balance'],
+        'total' => ['Everything the member owes now', '45,000', 'Total owed'],
+        'due_date' => ['Due date', '10/12/2026', 'Due date'],
+        'days' => ['Days late', '14', 'Days late'],
+        'penalty' => ['Penalty amount', '2,000', 'Penalty'],
+        'reason' => ['Why the penalty was charged', 'kuchelewa mchango wa Novemba 2026', 'Reason'],
+        'date' => ['Date the loan was given', '05/12/2026', 'Date'],
+        'interest' => ['Loan interest', '20,000', 'Interest'],
+        'repay' => ['Total to repay (loan + interest)', '220,000', 'To repay'],
     ];
 
     protected $table = 'sms_templates';
@@ -104,6 +111,29 @@ class SmsTemplate extends Model
     public function when(): string
     {
         return __(self::DEFAULTS[$this->key][1] ?? '');
+    }
+
+    /**
+     * When it goes out, with the days now set on the Reminders page.
+     *
+     * @param  array<string, string>  $settings  see AutoReminders::settings()
+     */
+    public function schedule(array $settings): string
+    {
+        $days = fn (string $text, string $setting) => trans_choice($text, (int) $settings[$setting], ['count' => (int) $settings[$setting]]);
+
+        return match ($this->key) {
+            'contribution_due_soon' => $days(':count day before the due date|:count days before the due date', 'sms_days_before'),
+            'contribution_due_today' => __('On the due date, if not fully paid'),
+            'contribution_overdue' => $days(':count day after the due date|:count days after the due date', 'sms_days_after'),
+            'loan_due_soon' => $days(':count day before each installment|:count days before each installment', 'sms_days_before'),
+            'loan_overdue' => $days(':count day after a missed installment|:count days after a missed installment', 'sms_days_after'),
+            'loan_still_unpaid' => $days('Every day while it stays unpaid|Every :count days while it stays unpaid', 'sms_unpaid_every'),
+            'loan_given' => __('Straight away, when a loan is recorded'),
+            'penalty_added' => __('The morning after a penalty is charged'),
+            'arrears_summary' => __('On day :day of each month', ['day' => (int) $settings['sms_summary_day']]),
+            default => $this->when(),
+        };
     }
 
     /** @return array<int, string> */

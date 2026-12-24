@@ -4,6 +4,7 @@ namespace App\Services\Sms;
 
 use App\Models\Member;
 use App\Models\SmsMessage;
+use App\Models\SmsUsageSummary;
 
 /**
  * Sends an SMS through the gateway and saves it in the message log. Everything in the app
@@ -11,9 +12,7 @@ use App\Models\SmsMessage;
  */
 class SmsSender
 {
-    public function __construct(private MshastraGateway $gateway)
-    {
-    }
+    public function __construct(private MshastraGateway $gateway) {}
 
     /**
      * Send to the member's chosen number(s): main, second or both (see Member::smsNumbers).
@@ -52,18 +51,25 @@ class SmsSender
         }
 
         $result = $this->gateway->send($phone, $text);
+        $segments = MshastraGateway::segments(trim($text));
+        $status = ! $result['ok'] ? SmsMessage::STATUS_FAILED : ($result['test'] ? SmsMessage::STATUS_TEST : SmsMessage::STATUS_SENT);
 
-        return SmsMessage::create([
+        $sms = SmsMessage::create([
             'member_id' => $member?->id,
             'phone' => $result['phone'] ?? mb_substr($phone, 0, 20),
             'message' => trim($text),
             'type' => $type,
             'reference' => $reference,
-            'status' => ! $result['ok'] ? SmsMessage::STATUS_FAILED : ($result['test'] ? SmsMessage::STATUS_TEST : SmsMessage::STATUS_SENT),
+            'status' => $status,
             'response_code' => $result['code'],
             'response' => mb_substr($result['message'], 0, 255),
-            'segments' => MshastraGateway::segments(trim($text)),
+            'segments' => $segments,
             'sent_by' => auth()->id(),
         ]);
+
+        // Kept permanently, independent of sms_messages, so the log clean-up never loses a count.
+        SmsUsageSummary::record($sms->created_at, $status, $segments);
+
+        return $sms;
     }
 }

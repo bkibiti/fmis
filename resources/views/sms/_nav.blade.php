@@ -1,18 +1,27 @@
-{{-- Tabs shared by the SMS pages --}}
+{{-- Heading, "New message" and the three tabs shared by the SMS pages. Needs $live. --}}
 @php
-    $smsTabs = array_filter([
-        ['sms.index', 'sms.index', 'bi-speedometer2', __('Overview')],
-        auth()->user()->can('Send SMS') ? ['sms.send', 'sms.send*', 'bi-chat-text', __('Send message')] : null,
-        ['sms.log', 'sms.log', 'bi-list-ul', __('Message log')],
-        ['sms.templates', 'sms.templates*', 'bi-alarm', __('Reminders')],
-        auth()->user()->can('Send SMS') ? ['sms.test.form', 'sms.test*', 'bi-send', __('Test SMS')] : null,
-    ]);
+    $smsTabs = [
+        ['sms.index', __('Messages'), __('Messages')],
+        ['sms.templates', __('Reminders'), __('Reminders')],
+        ['sms.setup', __('Usage and set-up'), __('Set-up')],
+    ];
 @endphp
+<header class="sms-head">
+    <h1>{{ __('SMS') }}</h1>
+    @include('sms._mode')
+    @can('Send SMS')
+        <a href="{{ route('sms.send') }}" class="sd-btn sd-btn--primary sms-head__new">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i>
+            <span class="d-none d-md-inline">{{ __('New message') }}</span><span class="d-md-none">{{ __('New') }}</span>
+        </a>
+    @endcan
+</header>
+
 <nav class="sms-tabs" aria-label="{{ __('SMS') }}">
-    @foreach ($smsTabs as [$route, $pattern, $icon, $label])
-        @php $on = request()->routeIs($pattern); @endphp
+    @foreach ($smsTabs as [$route, $label, $shortLabel])
+        @php $on = request()->routeIs($route); @endphp
         <a href="{{ route($route) }}" class="{{ $on ? 'is-on' : '' }}" @if ($on) aria-current="page" @endif>
-            <i class="bi {{ $icon }}" aria-hidden="true"></i> {{ $label }}
+            <span class="d-none d-md-inline">{{ $label }}</span><span class="d-md-none">{{ $shortLabel }}</span>
         </a>
     @endforeach
 </nav>

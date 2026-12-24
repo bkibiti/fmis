@@ -133,6 +133,6 @@ class SmsSendController extends Controller
 
         session()->flash($counts['failed'] && ! $counts['sent'] && ! $counts['test'] ? 'alert-danger' : 'alert-success', __('Message: :result.', ['result' => implode(', ', $parts) ?: __('nothing sent')]));
 
-        return redirect()->route('sms.log', $counts['failed'] ? ['status' => 'failed'] : []);
+        return redirect()->route('sms.index', $counts['failed'] ? ['status' => 'failed'] : []);
     }
 }

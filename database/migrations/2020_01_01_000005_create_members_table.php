@@ -5,13 +5,17 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Test-only equivalent of the real (hand-managed) `members` table. See the note in
- * 2025_01_01_000001_create_users_table.php.
+ * Baseline: see 2020_01_01_000001_create_users_table.php. `user_id`, `phone2` and `sms_to`
+ * are added later by real migrations (add_user_id_to_members_table, add_second_phone_to_members).
  */
 return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('members')) {
+            return;
+        }
+
         Schema::create('members', function (Blueprint $table) {
             $table->increments('id');
             $table->string('name', 150);
@@ -20,6 +24,7 @@ return new class extends Migration
             $table->unsignedInteger('created_by')->nullable();
             $table->unsignedInteger('updated_by')->nullable();
             $table->timestamps();
+            $table->index('name');
         });
     }
 

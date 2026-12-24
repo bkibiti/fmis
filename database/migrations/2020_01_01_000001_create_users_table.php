@@ -5,28 +5,31 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Test-only: the real app's `users` table is hand-managed (see .ai/rules/database.md) and has
- * no production migration. This gives the testing sqlite database just enough of that shape to
- * exercise auth and `recorded_by` in tests, without ever running against the real database
- * (see AppServiceProvider::boot(), which only loads this path when running tests).
+ * Baseline: the `users` table as it already existed before the app adopted migrations.
+ * Dated before the first real migration so a fresh install gets it first; on the live
+ * database it is recorded as already applied and this never runs there.
  */
 return new class extends Migration
 {
     public function up(): void
     {
+        if (Schema::hasTable('users')) {
+            return;
+        }
+
         Schema::create('users', function (Blueprint $table) {
             $table->increments('id');
             $table->string('name', 100);
-            $table->string('username', 20)->nullable();
+            $table->string('username', 20)->unique();
             $table->string('position', 100)->nullable();
-            $table->string('email')->unique();
+            $table->string('email')->nullable(false);
             $table->string('mobile', 45)->nullable();
             $table->string('password');
-            $table->tinyInteger('status')->default(1);
+            $table->tinyInteger('status')->nullable();
             $table->rememberToken();
+            $table->timestamps();
             $table->timestamp('last_login_at')->nullable();
             $table->string('last_login_ip', 45)->nullable();
-            $table->timestamps();
         });
     }
 

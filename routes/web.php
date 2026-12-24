@@ -31,6 +31,7 @@ use App\Http\Controllers\SmsTemplateController;
 use App\Http\Controllers\UserController;
 use App\Http\Middleware\EnsurePasswordIsNotExpired;
 use App\Http\Middleware\EnsureUserIsLinkedToMember;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -153,16 +154,21 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
 
     // SMS
     Route::get('/sms', [SmsController::class, 'index'])->name('sms.index')->middleware('can:View SMS');
-    Route::get('/sms/log', [SmsController::class, 'log'])->name('sms.log')->middleware('can:View SMS');
+    Route::get('/sms/setup', [SmsController::class, 'setup'])->name('sms.setup')->middleware('can:View SMS');
     Route::delete('/sms/log/cleanup', [SmsController::class, 'cleanup'])->name('sms.log.cleanup')->middleware('can:Send SMS');
+    Route::delete('/sms/{sms}', [SmsController::class, 'destroy'])->name('sms.destroy')->middleware('can:Send SMS');
     Route::get('/sms/send', [SmsSendController::class, 'create'])->name('sms.send')->middleware('can:Send SMS');
     Route::post('/sms/send', [SmsSendController::class, 'store'])->name('sms.send.store')->middleware('can:Send SMS');
-    Route::get('/sms/test', [SmsController::class, 'testForm'])->name('sms.test.form')->middleware('can:Send SMS');
     Route::post('/sms/test', [SmsController::class, 'sendTest'])->name('sms.test')->middleware('can:Send SMS');
     Route::get('/sms/templates', [SmsTemplateController::class, 'index'])->name('sms.templates')->middleware('can:View SMS');
     Route::put('/sms/templates/{key}', [SmsTemplateController::class, 'update'])->name('sms.templates.update')->middleware('can:Send SMS');
+    Route::put('/sms/templates/{key}/switch', [SmsTemplateController::class, 'toggle'])->name('sms.templates.switch')->middleware('can:Send SMS');
     Route::put('/sms/reminders/settings', [SmsTemplateController::class, 'settings'])->name('sms.reminders.settings')->middleware('can:Send SMS');
     Route::post('/sms/reminders/run', [SmsTemplateController::class, 'run'])->name('sms.reminders.run')->middleware('can:Send SMS');
+    // Addresses of the old separate pages, kept for bookmarks
+    Route::get('/sms/log', fn (Request $request) => redirect()->route('sms.index', $request->query()))->middleware('can:View SMS');
+    Route::get('/sms/history', fn () => redirect()->route('sms.setup'))->middleware('can:View SMS');
+    Route::get('/sms/test', fn () => redirect()->route('sms.setup'))->middleware('can:View SMS');
 
     // Configurations Routes
     Route::get('/configurations', [ConfigurationsController::class, 'index'])->name('configurations.index')->middleware('can:View Settings');

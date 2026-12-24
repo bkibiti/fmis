@@ -3,6 +3,7 @@
     $smsTabs = [
         ['sms.index', __('Messages'), __('Messages')],
         ['sms.templates', __('Reminders'), __('Reminders')],
+        ['sms.purchases', __('SMS credit'), __('Credit')],
         ['sms.setup', __('Usage and set-up'), __('Set-up')],
     ];
 @endphp

@@ -41,18 +41,11 @@
                     <dt>{{ __('Sender ID') }}</dt><dd>{{ $status['sender_id'] ?: __('Not set') }}</dd>
                     <dt>{{ __('SMS credit') }}</dt>
                     <dd>
-                        @if (! $status['live'])
-                            {{ __('Shown when SMS is live') }}
-                        @elseif ($status['balance'] !== null)
-                            {{ $status['balance'] }}
-                        @else
-                            {{ __('Could not read the balance') }}
-                        @endif
+                        <strong class="{{ $credit['remaining'] < 0 ? 'text-danger' : '' }}">{{ number_format($credit['remaining']) }}</strong>
+                        <span class="sd-muted d-block">{{ __(':purchased purchased · :used used', ['purchased' => number_format($credit['purchased']), 'used' => number_format($credit['used'])]) }}</span>
+                        <a href="{{ route('sms.purchases') }}" class="sms-link">{{ __('Record a purchase') }}</a>
                     </dd>
                 </dl>
-                @if ($status['balance_error'])
-                    <p class="sms-row__error">{{ __('MobiShastra says') }}: {{ $status['balance_error'] }}</p>
-                @endif
             </section>
 
             <section class="sd-card">

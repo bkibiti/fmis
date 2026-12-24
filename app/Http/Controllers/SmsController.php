@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Member;
 use App\Models\Setting;
 use App\Models\SmsMessage;
+use App\Models\SmsPurchase;
 use App\Models\SmsUsageSummary;
 use App\Services\Sms\AutoReminders;
 use App\Services\Sms\MshastraGateway;
@@ -17,7 +18,8 @@ use Illuminate\View\View;
 
 /**
  * SMS pages: Messages (the log and this month's counts) and Usage and set-up (account,
- * monthly counts, test SMS, clean-up). Sending and reminders have their own controllers.
+ * SMS credit, monthly counts, test SMS, clean-up). Sending and reminders have their own
+ * controllers.
  */
 class SmsController extends Controller
 {
@@ -119,14 +121,15 @@ class SmsController extends Controller
     }
 
     /**
-     * Usage and set-up: provider account, monthly counts, test SMS and log clean-up. The
-     * counts come from sms_usage_summary, so they survive the clean-up, which only deletes
-     * from sms_messages.
+     * Usage and set-up: provider account, SMS credit, monthly counts, test SMS and log
+     * clean-up. The counts come from sms_usage_summary, so they survive the clean-up, which
+     * only deletes from sms_messages.
      */
     public function setup(MshastraGateway $sms): View
     {
         $status = $this->status($sms);
         $groupName = Setting::where('name', 'group_name')->value('value');
+        $credit = self::creditSummary();
 
         $months = SmsUsageSummary::query()
             ->selectRaw('period, status, messages, segments')
@@ -159,7 +162,52 @@ class SmsController extends Controller
             'count' => SmsMessage::where('created_at', '<', self::cleanupCutoff($key))->count(),
         ]);
 
-        return view('sms.setup', compact('status', 'groupName', 'months', 'totals', 'cleanup'));
+        return view('sms.setup', compact('status', 'groupName', 'credit', 'months', 'totals', 'cleanup'));
+    }
+
+    /**
+     * SMS credit: what has been bought from the provider and what it's gone on. The used
+     * figure comes from sms_usage_summary, so it survives the message log clean-up.
+     */
+    public function purchases(MshastraGateway $sms): View
+    {
+        $live = $sms->isLive();
+        $credit = self::creditSummary();
+        $purchases = SmsPurchase::latest('purchased_on')->latest('id')->get();
+
+        return view('sms.purchases', compact('live', 'credit', 'purchases'));
+    }
+
+    /** Record SMS credit bought from the provider: how many and what was paid. */
+    public function storePurchase(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'sms_count' => ['required', 'integer', 'min:1'],
+            'price' => ['required', 'numeric', 'min:0'],
+            'purchased_on' => ['nullable', 'date'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        SmsPurchase::create([
+            'sms_count' => $data['sms_count'],
+            'price' => $data['price'],
+            'purchased_on' => $data['purchased_on'] ?? now()->toDateString(),
+            'notes' => $data['notes'] ?? null,
+            'created_by' => auth()->id(),
+        ]);
+
+        session()->flash('alert-success', __(':count SMS added to credit.', ['count' => number_format($data['sms_count'])]));
+
+        return redirect()->route('sms.purchases');
+    }
+
+    /** @return array{purchased: int, used: int, remaining: int} */
+    private static function creditSummary(): array
+    {
+        $purchased = (int) SmsPurchase::sum('sms_count');
+        $used = (int) SmsUsageSummary::where('status', SmsMessage::STATUS_SENT)->sum('segments');
+
+        return ['purchased' => $purchased, 'used' => $used, 'remaining' => $purchased - $used];
     }
 
     public function sendTest(Request $request, SmsSender $sender): RedirectResponse
@@ -186,7 +234,7 @@ class SmsController extends Controller
     }
 
     /**
-     * @return array{live: bool, configured: bool, sender_id: ?string, balance: ?string, balance_error: ?string}
+     * @return array{live: bool, configured: bool, sender_id: ?string}
      */
     private function status(MshastraGateway $sms): array
     {
@@ -194,8 +242,6 @@ class SmsController extends Controller
             'live' => $sms->isLive(),
             'configured' => $sms->isConfigured(),
             'sender_id' => $sms->senderId(),
-            'balance' => $sms->isLive() ? $sms->balance() : null,
-            'balance_error' => $sms->lastBalanceError,
         ];
     }
 

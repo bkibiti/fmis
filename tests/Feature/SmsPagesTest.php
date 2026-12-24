@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Member;
 use App\Models\SmsMessage;
+use App\Models\SmsPurchase;
 use App\Models\SmsTemplate;
+use App\Models\SmsUsageSummary;
 use App\Models\User;
 use App\Services\Sms\SmsSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,7 +42,7 @@ class SmsPagesTest extends TestCase
         $user = $this->staff('View SMS', 'Send SMS', 'View Members');
 
         foreach (['sw', 'en'] as $locale) {
-            foreach ([route('sms.index'), route('sms.setup'), route('sms.templates'), route('sms.templates', ['edit' => 'loan_overdue']), route('sms.send')] as $url) {
+            foreach ([route('sms.index'), route('sms.setup'), route('sms.purchases'), route('sms.templates'), route('sms.templates', ['edit' => 'loan_overdue']), route('sms.send')] as $url) {
                 $this->actingAs($user)->withSession(['locale' => $locale])->get($url)->assertOk();
             }
         }
@@ -52,6 +54,7 @@ class SmsPagesTest extends TestCase
 
         $this->actingAs($user)->get(route('sms.index'))->assertDontSee(route('sms.send'));
         $this->actingAs($user)->get(route('sms.setup'))->assertOk()->assertDontSee('name="test_phone"', false)->assertDontSee('name="older_than"', false);
+        $this->actingAs($user)->get(route('sms.purchases'))->assertOk()->assertDontSee('name="sms_count"', false);
         $this->actingAs($user)->get(route('sms.templates'))->assertOk()->assertDontSee('name="mode"', false);
         $this->actingAs($user)->put(route('sms.templates.switch', 'loan_overdue'))->assertForbidden();
     }
@@ -146,5 +149,36 @@ class SmsPagesTest extends TestCase
         $user = $this->staff('View SMS', 'Send SMS');
 
         $this->actingAs($user)->delete(route('sms.log.cleanup'), ['older_than' => '5m'])->assertSessionHasErrors('older_than');
+    }
+
+    public function test_recording_a_purchase_adds_to_the_sms_credit_shown(): void
+    {
+        $user = $this->staff('View SMS', 'Send SMS');
+
+        $this->actingAs($user)->post(route('sms.purchases.store'), [
+            'sms_count' => 1000,
+            'price' => 50000,
+            'purchased_on' => '2026-12-01',
+        ])->assertRedirect(route('sms.purchases'));
+
+        $this->assertDatabaseHas('sms_purchases', ['sms_count' => 1000, 'price' => 50000.00]);
+        $this->actingAs($user)->get(route('sms.purchases'))->assertOk()->assertSee('1,000');
+        $this->actingAs($user)->get(route('sms.setup'))->assertOk()->assertSee('1,000');
+    }
+
+    public function test_sms_credit_goes_down_as_sms_are_sent(): void
+    {
+        $user = $this->staff('View SMS', 'Send SMS');
+        SmsPurchase::create(['sms_count' => 100, 'price' => 1000, 'purchased_on' => now()->toDateString()]);
+        SmsUsageSummary::record(now(), SmsMessage::STATUS_SENT, 30);
+
+        $this->actingAs($user)->get(route('sms.setup'))->assertOk()->assertSee('70');
+    }
+
+    public function test_view_only_staff_cannot_record_a_purchase(): void
+    {
+        $user = $this->staff('View SMS');
+
+        $this->actingAs($user)->post(route('sms.purchases.store'), ['sms_count' => 100, 'price' => 1000])->assertForbidden();
     }
 }

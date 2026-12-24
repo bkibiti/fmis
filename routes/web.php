@@ -155,6 +155,8 @@ Route::middleware(['auth', EnsurePasswordIsNotExpired::class])->group(function (
     // SMS
     Route::get('/sms', [SmsController::class, 'index'])->name('sms.index')->middleware('can:View SMS');
     Route::get('/sms/setup', [SmsController::class, 'setup'])->name('sms.setup')->middleware('can:View SMS');
+    Route::get('/sms/purchases', [SmsController::class, 'purchases'])->name('sms.purchases')->middleware('can:View SMS');
+    Route::post('/sms/purchases', [SmsController::class, 'storePurchase'])->name('sms.purchases.store')->middleware('can:Send SMS');
     Route::delete('/sms/log/cleanup', [SmsController::class, 'cleanup'])->name('sms.log.cleanup')->middleware('can:Send SMS');
     Route::delete('/sms/{sms}', [SmsController::class, 'destroy'])->name('sms.destroy')->middleware('can:Send SMS');
     Route::get('/sms/send', [SmsSendController::class, 'create'])->name('sms.send')->middleware('can:Send SMS');

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Sends SMS through MobiShastra's HTTP API (sendurl.aspx) and reads the credit balance.
+ * Sends SMS through MobiShastra's HTTP API (sendurl.aspx).
  *
  * In test mode (MSHASTRA_LIVE=false) nothing is sent: the message is written to the log and
  * reported as successful, so the rest of the app can be tried without spending credit.
@@ -30,9 +30,6 @@ class MshastraGateway
         '012' => 'Sender ID longer than 13 characters',
         '013' => 'Server error',
     ];
-
-    /** Why the last balance() call returned null (MobiShastra's answer, or the error). */
-    public ?string $lastBalanceError = null;
 
     public function isLive(): bool
     {
@@ -107,42 +104,6 @@ class MshastraGateway
         $message = $code !== null ? self::CODES[$code] : ($ok ? 'Sent' : ($raw !== '' ? $raw : 'No answer from MobiShastra'));
 
         return $this->result($ok, $number, $code ?? ($ok ? '000' : null), $message, $raw);
-    }
-
-    /**
-     * Credit balance as MobiShastra reports it, or null when it can't be read.
-     */
-    public function balance(): ?string
-    {
-        $this->lastBalanceError = null;
-
-        if (! $this->isConfigured()) {
-            $this->lastBalanceError = 'SMS login details missing';
-
-            return null;
-        }
-
-        try {
-            $response = Http::timeout(8)->get($this->url('balance.aspx'), [
-                'user' => config('services.mshastra.user'),
-                'pwd' => config('services.mshastra.password'),
-            ]);
-        } catch (Throwable $e) {
-            $this->lastBalanceError = 'Could not reach MobiShastra';
-
-            return null;
-        }
-
-        $body = mb_substr(trim(strip_tags($response->body())), 0, 60);
-
-        // A balance has a number in it; anything else ("Invalid Password", ...) is an error.
-        if (! $response->successful() || ! preg_match('/\d/', $body)) {
-            $this->lastBalanceError = $body !== '' ? $body : 'No answer from MobiShastra';
-
-            return null;
-        }
-
-        return $body;
     }
 
     /**
